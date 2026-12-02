@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.5 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.6 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -806,6 +806,26 @@ function respond(obj, origin, acrh) {
   $done({ response: { status: 200, headers: h, body: JSON.stringify(obj) } });
 }
 
+// 页面发来的 __lg=1 请求：不在中间改 URL 再放行（上游错误响应常常不带 CORS 头，
+// 浏览器就直接变成"网络不通"），而是脚本自己用 $httpClient 发一遍，把结果原样 + CORS 回给页面。
+// 这样页面永远只跟插件打交道，跨域、状态码、签名三件事都不再依赖链路细节。
+function proxy(host, method, path, body, origin, acrh) {
+  var h = signFor(host, method, path, body);
+  var o = { url: "https://" + host + path, headers: h, timeout: 15000 };
+  if (body) o.body = body;
+  var fn = method === "POST" ? $httpClient.post : $httpClient.get;
+  fn(o, function (e, r, data) {
+    var headers = corsHeaders(origin, acrh);
+    headers["Content-Type"] = "application/json; charset=UTF-8";
+    if (e) {
+      return $done({ response: { status: 200, headers: headers,
+        body: JSON.stringify({ code: "plugin-error", message: "插件转发失败：" + String(e) }) } });
+    }
+    var txt = data == null ? "" : (typeof data === "string" ? data : b64ToStr(data));
+    $done({ response: { status: (r && r.status) || 200, headers: headers, body: txt } });
+  });
+}
+
 // 页面第 ⑧ 步：确认凭据齐了，顺手记住设备号，回一句"绑好了"
 function bootstrap(origin, acrh) {
   var s = loadState();
@@ -853,12 +873,7 @@ function loginFlow(u, hasResp) {
     var body = "";
     try { body = $request.body || ""; } catch (e) { body = ""; }
     if (body && typeof body !== "string") body = "";
-    var signed = signFor(parts.host, method, path, body);
-    var out = {};
-    for (var k in signed) out[k] = signed[k];
-    out["Content-Type"] = "application/json; charset=UTF-8";
-    if (!body && method === "GET") out["Content-Length"] = "0";
-    return $done({ url: "https://" + parts.host + path, headers: out });
+    return proxy(parts.host, method, path, body, origin, acrh);
   }
 
   $done({});
