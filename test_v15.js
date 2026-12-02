@@ -1,6 +1,8 @@
 // test_v15.js —— 用真实抓包回灌，验证 v15 四个脚本与开关行为
-// 数据来源：/tmp/har/cp_14.json（2026-12-02 极氪 App「我的」页 container/page 原始响应）
+// 数据来源：tests/container_page.json（2026-12-02 极氪 App「我的」页 container/page 原始响应）
+// 可用 ZEEKR_FIXTURE 环境变量指向别的抓包导出文件
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 function run(file, ctx) {
@@ -23,7 +25,8 @@ function check(name, cond, extra) {
   else { fail++; console.log('  FAIL  ' + name + (extra ? '  → ' + extra : '')); }
 }
 
-const rawBanner = fs.readFileSync('/tmp/har/cp_14.json', 'utf8');
+const FIXTURE = process.env.ZEEKR_FIXTURE || path.join(__dirname, 'tests', 'container_page.json');
+const rawBanner = fs.readFileSync(FIXTURE, 'utf8');
 const bannerResp = () => ({ status: 200, headers: { 'content-type': 'application/json', 'transfer-encoding': 'chunked' }, body: rawBanner });
 
 console.log('\n[1] 推广横幅：删除 orderNo=1，其余位保留');

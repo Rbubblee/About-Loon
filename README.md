@@ -49,7 +49,8 @@ https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/Zeekr_remove_a
 Plugin/     插件文件（.lpx / .plugin）
 Script/     插件引用的脚本
 images/     图标
-test_v15.js 回灌测试（用真实抓包验证四个脚本与开关行为）
+tests/      回灌测试数据（真实抓包响应，已确认不含个人信息）
+test_v15.js 回灌测试
 ```
 
 ## 测试
@@ -59,3 +60,9 @@ node test_v15.js
 ```
 
 测试数据来自真实抓包响应，覆盖：广告位删除、换创意仍删除、开关关闭放行、浮窗合成、商城弹窗、文案清空、非目标页面不误伤。
+
+换一份抓包跑同一套断言：
+
+```bash
+ZEEKR_FIXTURE=/path/to/export.json node test_v15.js
+```
