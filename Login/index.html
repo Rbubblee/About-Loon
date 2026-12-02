@@ -63,8 +63,10 @@
     <details>
       <summary>怎么进来的 / 失败怎么办</summary>
       <div style="margin-top:8px">
-        入口：极氪 App → 爱车 → 家充桩 → 设备功能，最后一行「银河账号登录」。<br>
+        正常是自动跳进来的：插件发现本机没有可用凭据时，打开家充桩会直接把你送到这一页。<br>
+        手动入口：极氪 App → 爱车 → 家充桩 → 设备功能，最后一行「银河账号登录」。<br>
         1. Loon 里要装好并启用「充电桩-银河数据（原生通道）」插件，MITM 里要有
+        <code>c-h5-prod.haohanpower.tech</code>、<code>sea-home-prod.haohanpower.tech</code>、
         <code>galaxy-user-api.geely.com</code>、<code>api-recharge.geely.com</code>、<code>captcha4.geely.com</code>。<br>
         2. 页面提示「网络不通」→ 基本就是插件没生效（本页要靠插件签名与放行跨域）。<br>
         3. 滑块不出来 → 刷新本页；还不行就切到蜂窝网络再试。<br>
