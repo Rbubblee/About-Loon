@@ -1,11 +1,32 @@
 // ============================================================
-// zeekr_float_resp_v13.js  (2026-12-02)
-// 兜底：万一 Loon 版本不支持请求级合成响应，用这条响应改写把浮窗关掉。
-// 接口同 zeekr_float_v12.js（getBrandCare415Info）。
-// 只认结构：data.isShow=0 并清空所有可渲染字段，不匹配任何文案。
+// zeekr_v15_promo.js
+// 极氪 App「我的」页 —— 头像下方的推广文案（当前「邀试驾[得好礼]」）
+//
+// 接口: POST https://api-gw-toc.zeekrlife.com/zeekrlife-mp-sconfig/toc/v1/userInfo/home
+//       响应 data.recommendText = "邀试驾[得好礼]"
+//
+// 只清空 recommendText 这一个营销字段，积分/勋章/签到/粉丝数等功能数据不动。
+// 不认文案：服务端换成任何推荐语，这个字段一律置空。
 // ============================================================
 
-var DEBUG = true;
+function readArg(key) {
+  try {
+    if (typeof $argument === 'undefined' || $argument === null) return true;
+    var a = $argument;
+    if (typeof a === 'boolean') return a;
+    if (a && typeof a === 'object') {
+      if (typeof a[key] === 'boolean') return a[key];
+      if (typeof a[key] === 'string') return a[key].toLowerCase() !== 'false';
+      if (Object.prototype.toString.call(a) === '[object Array]' && a.length) {
+        var v = a[0];
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'string') return v.toLowerCase() !== 'false';
+      }
+    }
+    var s = String(a).toLowerCase();
+    return !(s === 'false' || s === '0');
+  } catch (e) { return true; }
+}
 
 function utf8Decode(bytes) {
   try {
@@ -27,22 +48,6 @@ function bodyToText(body) {
   return String(body);
 }
 
-function notify(title, body) {
-  if (!DEBUG) return;
-  try { $notification.post('ZEEKR NOAD v13', title || '', body || ''); } catch (e) {}
-}
-
-function notifyThrottled(key, title, body, ms) {
-  if (!DEBUG) return;
-  try {
-    var now = Date.now();
-    var last = parseInt($persistentStore.read('zn13fr_' + key) || '0', 10) || 0;
-    if (now - last < (ms || 600000)) return;
-    $persistentStore.write(String(now), 'zn13fr_' + key);
-  } catch (e) {}
-  notify(title, body);
-}
-
 function cleanHeaders(h) {
   var out = {};
   if (h && typeof h === 'object') {
@@ -58,24 +63,19 @@ function cleanHeaders(h) {
 }
 
 (function () {
+  if (!readArg('promo')) { $done({}); return; }
+
   var raw = bodyToText($response && $response.body);
-  var json = null;
-  try { json = raw ? JSON.parse(raw) : null; } catch (e) {}
+  if (!raw) { $done({}); return; }
 
-  if (!json || typeof json !== 'object') {
-    notifyThrottled('bad', '浮窗响应无法解析（已放行）', raw ? raw.slice(0, 60) : 'body 为空', 600000);
-    $done({});
-    return;
-  }
+  var json;
+  try { json = JSON.parse(raw); } catch (e) { $done({}); return; }
 
-  json.data = json.data && typeof json.data === 'object' ? json.data : {};
-  var d = json.data;
-  d.isShow = 0;
-  d.needLogin = 0;
-  ['iconUrl', 'imgUrl', 'imageUrl', 'picUrl', 'bannerUrl', 'linkUrl', 'url', 'jumpUrl', 'title']
-    .forEach(function (k) { if (typeof d[k] === 'string') d[k] = ''; });
+  var d = json && json.data;
+  if (!d || typeof d !== 'object') { $done({}); return; }
+  if (typeof d.recommendText !== 'string' || !d.recommendText) { $done({}); return; }
 
-  notifyThrottled('wiped', '已屏蔽社区浮窗（响应级兜底）', 'isShow=0，iconUrl/linkUrl 已清空', 600000);
+  d.recommendText = '';
 
   $done({
     status: ($response && $response.status) || 200,
