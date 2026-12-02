@@ -1,9 +1,11 @@
-// zeekr_charge.js v15.1 —— 极氪家充桩：原生请求路径 + 银河数据源
-// 设计原则：一个脚本、四条规则、四个 MITM 域名、零外部服务。
+// zeekr_charge.js v15.2 —— 极氪家充桩：原生请求路径 + 银河数据源
+// 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
+//                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
 //   B. http-response  galaxy-user-api/*     被动接住银河 App 自己的会话（可选，兜底引导）
 //   C. cron                                 每日续一次 token
 //   D. http-request/response  银河三域名      给登录页代签名 + 落库（家充桩功能项里的「银河账号登录」）
+//   E. http-response  c-h5-prod/墙盒页面      没登录/登录失效时 302 到登录页，避免"装完进不去"
 var ZK = "https://sea-home-prod.haohanpower.tech";
 var GH = "https://galaxy-user-api.geely.com";
 var RH = "https://api-recharge.geely.com";
@@ -19,6 +21,7 @@ var UA_G = "GeelyGalaxy/1.59.0 (com.geelygalaxy.customer; build:15900072; iOS 18
 var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
 // 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
 var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
+var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
 var ICON = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png";
 
 // ------------------------------------------------------------------ base64
@@ -216,6 +219,71 @@ function sq(u) {
   return u + (u.indexOf("?") >= 0 ? "&" : "?") + "x-oss-process=image/resize,m_fill,w_200,h_200";
 }
 
+// ------------------------------------------------------------------ 极氪身份：头像 / 昵称
+// 极氪 H5 有三处要头像：家充桩首页的机主卡片、设备详情、分享列表。
+// 由于桩不是极氪的，极氪后端的 getEquipmentUserSimpleInfo 一律回 403「没有操作权限」，
+// 头像位就一直是空的。但极氪 App 每次换 ctoken 都会带一个 JWT 过来，payload 里的
+// accountInfoDTO 就有头像和昵称——从这里取，填满所有头像位，用的是极氪自己的头像。
+function jwtSeg(tok) {
+  var parts = String(tok || "").replace(/^Bearer\s+/i, "").split(".");
+  if (parts.length < 2) return "";
+  var s = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return b64ToStr(b64dec(s));
+}
+function jwtPayload(tok) {
+  try { return JSON.parse(jwtSeg(tok)); } catch (e) { return null; }
+}
+function rememberZkUser(tok) {
+  var p = jwtPayload(tok);
+  if (!p) return;
+  var s = loadState(), ch = false, acc = null;
+  if (typeof p.sub === "string" && p.sub.charAt(0) === "{") {
+    try { acc = (JSON.parse(p.sub) || {}).accountInfoDTO || null; } catch (e) {}
+  }
+  if (acc) {
+    if (acc.avatar && acc.avatar !== s.zkAvatar) { s.zkAvatar = acc.avatar; ch = true; }
+    if (acc.nickname && acc.nickname !== s.zkName) { s.zkName = acc.nickname; ch = true; }
+    // accountId 是 19 位，JSON.parse 会掉精度，从原文按字符串取
+    var mid = jwtSeg(tok).match(/\\?"accountId\\?"\s*:\s*"?(\d{15,25})"?/);
+    var id = mid ? mid[1] : (acc.accountId ? String(acc.accountId) : "");
+    if (id && id !== s.zkId) { s.zkId = id; ch = true; }
+    if (acc.mobile) { s.zkMobile = acc.mobile; ch = true; }
+  } else if (p.data) {
+    // 桩请求上带的那种短 JWT：只有 data.userId
+    try {
+      var d = typeof p.data === "string" ? JSON.parse(p.data) : p.data;
+      if (d && d.userId) { s.zkId = String(d.userId); ch = true; }
+    } catch (e) {}
+  }
+  if (ch) saveState();
+}
+// 所有头像位统一出口：有极氪头像就用极氪的，没有才退回银河的
+function zkAv(u) {
+  var s = loadState();
+  return s.zkAvatar || u || "";
+}
+// 极氪 getEquipmentUserSimpleInfo 的等价物：极氪后端 403，这里自己合成
+function userSimple() {
+  var s = loadState();
+  var name = s.zkName || "极氪用户", face = s.zkAvatar || "";
+  return JSON.stringify({
+    code: "0", message: "SUCCESS",
+    data: {
+      userId: s.zkId || s.userId || "",
+      userName: name, nickname: name, nickName: name,
+      avatar: face, avatarUrl: face, userAvatar: face,
+      isOwner: 1, isAuth: 1,
+      bindTime: s.bindTime || ""
+    }
+  });
+}
+// 凭据是否可用：没有 token，或续期已经失败过，就当作"没登录"
+function isLogged() {
+  var s = loadState();
+  return !!(s.rechargeToken && s.centerRefreshToken && !s.dead);
+}
+
 // ------------------------------------------------------------------ state
 var ST = null;
 function loadState() {
@@ -384,14 +452,15 @@ function gep(p, bodyObj, cb, retried) {
 //      → /api/v1/oauth2/code → /gep/v2/common/getTokenByCode → 新 rechargeToken
 function refresh(next) {
   var s = loadState();
+  var fail = function (msg) { s.dead = 1; saveState(); next(msg); };
   var rt = s.centerRefreshToken;
-  if (!rt) return next("缺少 centerRefreshToken：请先用引导插件安装一次");
+  if (!rt) return fail("缺少 centerRefreshToken：请先用引导插件安装一次");
   var p1 = "/api/v1/login/refresh?refreshToken=" + encodeURIComponent(rt);
   galaxyGet(p1, "", function (e1, r1, t1) {
-    if (e1) return next(e1);
+    if (e1) return fail(e1);
     var j1 = jget(t1) || {};
     var d1 = j1.data && j1.data.centerTokenDto;
-    if (!d1 || !d1.token) return next("login/refresh 失败: " + String(t1).slice(0, 120));
+    if (!d1 || !d1.token) return fail("login/refresh 失败: " + String(t1).slice(0, 120));
     s.centerToken = d1.token;
     if (d1.refreshToken) s.centerRefreshToken = d1.refreshToken;
     if (!s.userId && d1.userId) s.userId = String(d1.userId);
@@ -399,24 +468,25 @@ function refresh(next) {
 
     var p2 = "/api/v1/oauth2/code?client_id=30000023&response_type=code&scope=snsapiUserinfo,snsapiMobile";
     galaxyGet(p2, s.centerToken, function (e2, r2, t2) {
-      if (e2) return next(e2);
+      if (e2) return fail(e2);
       var j2 = jget(t2) || {};
       var code = j2.data && j2.data.code;
-      if (!code) return next("oauth2/code 失败: " + String(t2).slice(0, 120));
+      if (!code) return fail("oauth2/code 失败: " + String(t2).slice(0, 120));
 
       var body = JSON.stringify({ sourceTypeKey: STK, code: code });
       var h = signRecharge("POST", "/gep/v2/common/getTokenByCode", body, "");
       req({ method: "POST", url: RH + "/gep/v2/common/getTokenByCode", headers: h, body: body }, function (e3, r3, t3) {
-        if (e3) return next(e3);
+        if (e3) return fail(e3);
         var j3 = jget(t3) || {};
         var d3 = j3.data || {};
-        if (!d3.authToken) return next("getTokenByCode 失败: " + String(t3).slice(0, 120));
+        if (!d3.authToken) return fail("getTokenByCode 失败: " + String(t3).slice(0, 120));
         s.rechargeToken = d3.authToken;
         if (d3.refreshToken) s.rechargeRefreshToken = d3.refreshToken;
         if (d3.userId) s.userId = String(d3.userId);
         s.exp = Date.now() + 1700 * 1000;
         s.sinceRefresh = Date.now();
         s.lastRefresh = new Date().toISOString();
+        delete s.dead;
         saveState();
         next(null, true);
       });
@@ -499,6 +569,14 @@ function funcList(dd, id, no) {
     "9": "/charge-plug/center",
     "17": "/data-plan-renewal/center"
   };
+  // 极氪桩靠蓝牙/OTA 才能用的四项。银河桩没有对应协议，页面本身跳不过去（jumpUrl 为空），
+  // 点了会像"死按钮"。改成跳一张说明页：能点、能看懂为什么不能点。
+  var BY_BLE = {
+    "0": NOTICE + "?k=charge",
+    "4": NOTICE + "?k=ota",
+    "6": NOTICE + "?k=check",
+    "8": NOTICE + "?k=auth"
+  };
   var qs = "?isHiddenNav=1&equipmentId=" + encodeURIComponent(dd.equipmentId || id) +
            "&providerNo=" + encodeURIComponent(dd.providerNo || no);
   var out = [], list = dd.equipFuncInfoList || [];
@@ -507,7 +585,7 @@ function funcList(dd, id, no) {
     out.push({
       code: code, desc: list[i].desc,
       lightIconUrl: "", darkIconUrl: "",
-      jumpUrl: route ? H5BASE + route + qs : "",
+      jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
       callbackData: null, callbackValue: null, showRedDot: false
     });
   }
@@ -551,9 +629,12 @@ function shapeCards(d) {
   return { code: "0", message: "SUCCESS", data: ids };
 }
 function shapeShares(d) {
+  var st = loadState();
   var src = (d && d.resultList) || [], list = [];
   for (var i = 0; i < src.length; i++) {
     var x = src[i], av = sq(x.avatarUrl || x.userAvatar || "");
+    var self = String(x.userId || "") === String(st.userId || "");
+    if (self) av = zkAv(av);
     list.push({ userId: x.userId, userName: x.userName || x.shareUserName,
                 avatarUrl: av, userAvatar: av, shareTime: x.shareTime, isAuth: x.isAuth });
   }
@@ -578,14 +659,17 @@ function enrichList(j, done) {
   var list = (j.data && j.data.resultList) || [];
   if (!list.length) return done(j);
   var it = list[0];
-  if (it.equipmentName && it.userAvatar) return done(j);
+  var face0 = zkAv(sq(it.userAvatar || it.avatarUrl || ""));
+  if (face0) it.userAvatar = it.avatarUrl = face0;
+  if (it.equipmentName && it.userAvatar && face0) return done(j);
   gep("/gep/v1/home/charge/getMyEquipmentDetail",
     { sourceTypeKey: STK, userId: s.userId, equipmentId: it.equipmentId, providerNo: it.providerNo },
     function (e, r, t) {
       var dd = ((jget(t) || {}).data) || {};
       if (dd.equipmentName) it.equipmentName = dd.equipmentName;
       var owner = dd.equipOwnerInfo || {};
-      if (owner.avatarUrl) it.avatarUrl = it.userAvatar = sq(owner.avatarUrl);
+      var face = zkAv(sq(owner.avatarUrl || it.avatarUrl || it.userAvatar || ""));
+      if (face) it.avatarUrl = it.userAvatar = face;
       if (owner.userId) it.userId = owner.userId;
       it.connectorStatus = it.connectorStatus != null ? it.connectorStatus : 1;
       it.connectorTypeDesc = it.connectorTypeDesc || "交流";
@@ -608,9 +692,11 @@ function finish(method, id, no, txt, cb) {
   if (method === "getMyEquipmentShares") return cb(JSON.stringify(shapeShares(d)));
   if (method === "getEquipmentVins") return cb(JSON.stringify(shapeVins(d)));
   if (method === "getMyEquipmentDetail") {
-    if (d.equipOwnerInfo && d.equipOwnerInfo.avatarUrl) {
-      d.equipOwnerInfo.avatarUrl = sq(d.equipOwnerInfo.avatarUrl);
-      d.userAvatar = d.equipOwnerInfo.avatarUrl;
+    var face = zkAv(sq((d.equipOwnerInfo || {}).avatarUrl || d.userAvatar || ""));
+    if (face) {
+      if (d.equipOwnerInfo) d.equipOwnerInfo.avatarUrl = face;
+      d.userAvatar = face;
+      d.avatarUrl = face;
     }
     return cb(JSON.stringify(j));
   }
@@ -757,14 +843,39 @@ function main() {
     return;
   }
 
+  // E. 墙盒 H5：没登录/登录失效就直接 302 去登录页（装完插件第一次也能进去，不会卡死）
+  if (/^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\//.test(url)) {
+    if (hasResp && !/[?&]__nologin=1/.test(url) && !isLogged()) {
+      $done({ status: 302, headers: { Location: LOGIN, "Cache-Control": "no-store" }, body: "" });
+      return;
+    }
+    $done({});
+    return;
+  }
+
   // A. 极氪家充桩 → 银河数据
   if (!hasResp) { $done({}); return; }
   var method = methodOf(url);
+
+  // A0. 顺手把极氪自己的头像/昵称记下来（JWT 里带着），后面所有头像位都用它
+  try {
+    var rb = reqBody();
+    if (rb && rb.token) rememberZkUser(String(rb.token));
+  } catch (e) {}
+  try {
+    var ah = ($request && $request.headers) || {};
+    rememberZkUser(ah.authorization || ah.Authorization || "");
+  } catch (e) {}
+
+  // A1. 极氪后端对非极氪桩一律 403，这个接口自己合成（头像/昵称/机主身份）
+  if (method === "getEquipmentUserSimpleInfo") { $done({ body: userSimple() }); return; }
+
   var m = MAP[method];
   if (!m) { $done({}); return; }
 
   ensureToken(function (e) {
-    if (e && !loadState().rechargeToken) { $done({}); return; }
+    var st = loadState();
+    if ((e && !st.rechargeToken) || st.dead) { $done({}); return; }
     var body = gepBody(reqBody());
     var path = "/gep/" + m[0] + "/home/charge/" + m[1];
     var s = loadState();
