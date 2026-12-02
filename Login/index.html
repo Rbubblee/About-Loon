@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>充电桩 · 银河账号绑定</title>
+<style>
+  :root{
+    --bg:#0b0d12; --card:#14181f; --line:#242b36; --fg:#e8edf5; --dim:#8f9bad;
+    --gold:#f5c24b; --silver:#cfdbec; --red:#ff6b6b; --ok:#3ddc97;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:18px 16px 40px;background:radial-gradient(120% 80% at 50% 0%,#182031 0%,#0b0d12 60%);
+    color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:520px;margin:0 auto}
+  .hero{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+  .hero img{width:56px;height:56px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .hero h1{font-size:18px;margin:0;font-weight:650}
+  .hero p{margin:2px 0 0;font-size:12.5px;color:var(--dim)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:12.5px;color:var(--dim);margin:10px 0 6px}
+  input{
+    width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:#0f1319;color:var(--fg);font-size:16px;outline:none;
+  }
+  input:focus{border-color:#3a4a63;box-shadow:0 0 0 3px rgba(90,130,190,.15)}
+  button{
+    width:100%;padding:13px 14px;border-radius:12px;border:0;font-size:15px;font-weight:600;
+    background:linear-gradient(180deg,#f7d478,#e6ac2d);color:#2a1d00;margin-top:12px;
+  }
+  button:disabled{opacity:.45}
+  button.ghost{background:#1b2130;color:var(--fg);border:1px solid var(--line)}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  #gtCap{margin-top:12px}
+  #log{
+    margin:14px 0 0;padding:12px;border-radius:12px;background:#0c1015;border:1px solid var(--line);
+    font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);
+    white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;display:none
+  }
+  #log.on{display:block}
+  .hint{font-size:12px;color:var(--dim);margin-top:10px}
+  .err{color:var(--red)} .ok{color:var(--ok)}
+  details{margin-top:12px;font-size:12.5px;color:var(--dim)}
+  summary{cursor:pointer}
+  code{background:#0c1015;border:1px solid var(--line);border-radius:6px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png" alt="">
+    <div>
+      <h1>银河账号 → 极氪家充桩</h1>
+      <p>登录在本机完成，凭据只写入本机 Loon，不经过任何服务器</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>手机号</label>
+    <input id="mobile" inputmode="numeric" autocomplete="tel" value="" placeholder="银河账号手机号">
+
+    <button id="btnCode">发送验证码</button>
+    <div id="gtCap"></div>
+
+    <label>短信验证码</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字">
+    <button id="btnLogin" disabled>完成绑定</button>
+
+    <div class="hint" id="hint">第 1 步点「发送验证码」→ 拖滑块 → 收短信 → 填码 → 完成绑定。</div>
+    <pre id="log"></pre>
+
+    <details>
+      <summary>失败怎么看</summary>
+      <div style="margin-top:8px">
+        1. 先确认 Loon 里「充电桩-银河数据」插件已启用、MITM 里有
+        <code>galaxy-user-api.geely.com</code>、<code>api-recharge.geely.com</code>、
+        <code>captcha4.geely.com</code>，且证书已信任。<br>
+        2. 页面报「网络不通」基本都是插件没生效（本页要靠插件放行跨域）。<br>
+        3. 滑块出不来时点一次「重试滑块」；仍不行就换个网络（关掉 Wi-Fi 用蜂窝）。
+      </div>
+    </details>
+  </div>
+</div>
+
+<script src="https://captcha4.geely.com/www/gt4.js"></script>
+<script>
+/* ============================ 基础编码 / 摘要 ============================ */
+var B64C="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",B64I=null;
+function b64enc(b){var o="",i=0,n=b.length;while(i<n){var b0=b[i++]&255,b1=i<n?b[i++]&255:-1,b2=i<n?b[i++]&255:-1;
+ o+=B64C.charAt(b0>>2);o+=B64C.charAt(((b0&3)<<4)|(b1<0?0:b1>>4));
+ o+=b1<0?"=":B64C.charAt(((b1&15)<<2)|(b2<0?0:b2>>6));o+=b2<0?"=":B64C.charAt(b2&63);}return o;}
+function b64dec(s){s=String(s||"").replace(/[^A-Za-z0-9+/=]/g,"");if(!B64I){B64I={};for(var k=0;k<B64C.length;k++)B64I[B64C.charAt(k)]=k;}
+ var o=[],buf=0,bits=0;for(var i=0;i<s.length;i++){var c=s.charAt(i);if(c==="=")break;var v=B64I[c];if(v==null)continue;
+ buf=(buf<<6)|v;bits+=6;if(bits>=8){bits-=8;o.push((buf>>bits)&255);}}return o;}
+function utf8(str){str=String(str==null?"":str);var o=[];for(var i=0;i<str.length;i++){var c=str.charCodeAt(i);
+ if(c<128)o.push(c);else if(c<2048){o.push(192|(c>>6),128|(c&63));}
+ else if(c>=0xd800&&c<=0xdbff){var c2=str.charCodeAt(++i),cp=65536+((c-0xd800)<<10)+(c2-0xdc00);
+  o.push(240|(cp>>18),128|((cp>>12)&63),128|((cp>>6)&63),128|(cp&63));}
+ else{o.push(224|(c>>12),128|((c>>6)&63),128|(c&63));}}return o;}
+
+function md5(bytes){
+ var msg=bytes.slice(0),bitLen=msg.length*8;msg.push(0x80);while(msg.length%64!==56)msg.push(0);
+ var lo=bitLen>>>0,hi=Math.floor(bitLen/4294967296)>>>0;
+ msg.push(lo&255,(lo>>>8)&255,(lo>>>16)&255,(lo>>>24)&255,hi&255,(hi>>>8)&255,(hi>>>16)&255,(hi>>>24)&255);
+ var K=[0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+ 0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+ 0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+ 0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+ 0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+ 0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+ 0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+ 0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391];
+ var S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+ 4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+ var a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+ for(var off=0;off<msg.length;off+=64){
+  var M=[],i;for(i=0;i<16;i++)M[i]=msg[off+i*4]|(msg[off+i*4+1]<<8)|(msg[off+i*4+2]<<16)|(msg[off+i*4+3]<<24);
+  var A=a0,B=b0,C=c0,D=d0;
+  for(var j=0;j<64;j++){var F,g;
+   if(j<16){F=(B&C)|(~B&D);g=j;}else if(j<32){F=(D&B)|(~D&C);g=(5*j+1)%16;}
+   else if(j<48){F=B^C^D;g=(3*j+5)%16;}else{F=C^(B|~D);g=(7*j)%16;}
+   var tmp=D;D=C;C=B;var x=(A+F+K[j]+M[g])|0;
+   B=(B+((x<<S[j])|(x>>>(32-S[j]))))|0;A=tmp;}
+  a0=(a0+A)|0;b0=(b0+B)|0;c0=(c0+C)|0;d0=(d0+D)|0;}
+ var out=[],w=[a0,b0,c0,d0];
+ for(var q=0;q<4;q++)out.push(w[q]&255,(w[q]>>>8)&255,(w[q]>>>16)&255,(w[q]>>>24)&255);
+ return out;}
+function rotr(x,n){return (x>>>n)|(x<<(32-n));}
+var SHA_K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(bytes){
+ var msg=bytes.slice(0),bitLen=msg.length*8;msg.push(0x80);while(msg.length%64!==56)msg.push(0);
+ var hi=Math.floor(bitLen/4294967296),lo=bitLen>>>0;
+ msg.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);
+ var h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],W=new Array(64);
+ for(var off=0;off<msg.length;off+=64){
+  var i;for(i=0;i<16;i++)W[i]=(msg[off+i*4]<<24)|(msg[off+i*4+1]<<16)|(msg[off+i*4+2]<<8)|msg[off+i*4+3];
+  for(var t=16;t<64;t++){var s0=rotr(W[t-15],7)^rotr(W[t-15],18)^(W[t-15]>>>3);
+   var s1=rotr(W[t-2],17)^rotr(W[t-2],19)^(W[t-2]>>>10);W[t]=(W[t-16]+s0+W[t-7]+s1)|0;}
+  var a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+  for(var j=0;j<64;j++){var S1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g);
+   var t1=(hh+S1+ch+SHA_K[j]+W[j])|0,S0=rotr(a,2)^rotr(a,13)^rotr(a,22),maj=(a&b)^(a&c)^(b&c);
+   var t2=(S0+maj)|0;hh=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
+  h[0]=(h[0]+a)|0;h[1]=(h[1]+b)|0;h[2]=(h[2]+c)|0;h[3]=(h[3]+d)|0;
+  h[4]=(h[4]+e)|0;h[5]=(h[5]+f)|0;h[6]=(h[6]+g)|0;h[7]=(h[7]+hh)|0;}
+ var out=[];for(var x=0;x<8;x++)out.push((h[x]>>>24)&255,(h[x]>>>16)&255,(h[x]>>>8)&255,h[x]&255);
+ return out;}
+function hmacSha256(keyStr,msgStr){
+ var key=utf8(keyStr);if(key.length>64)key=sha256(key);
+ var ipad=[],opad=[];for(var i=0;i<64;i++){var kb=i<key.length?key[i]:0;ipad.push(kb^0x36);opad.push(kb^0x5c);}
+ return sha256(opad.concat(sha256(ipad.concat(utf8(msgStr)))));}
+function md5b64(s){return s?b64enc(md5(utf8(s))):"1B2M2Y8AsgTpgAmY7PhCfg==";}
+function gmt8(){
+ var d0=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ function p(n){return (n<10?"0":"")+n;}
+ var d=new Date(Date.now()+8*3600*1000);
+ return d0[d.getUTCDay()]+", "+p(d.getUTCDate())+" "+mo[d.getUTCMonth()]+" "+d.getUTCFullYear()+" "+
+   p(d.getUTCHours())+":"+p(d.getUTCMinutes())+":"+p(d.getUTCSeconds())+" GMT+8";}
+function uuid(){return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){
+ var r=(Math.random()*16)|0,v=c==="x"?r:(r&0x3)|0x8;return v.toString(16);}).toUpperCase();}
+
+/* ============================ 网关常量与签名 ============================ */
+var GH="https://galaxy-user-api.geely.com", RH="https://api-recharge.geely.com";
+var GK="204925390", GS="bVy52qsT6U5ElPOZN4vTkhnMdzedMjx6";
+var RK="204195485", RS="CqPwP83wzdjesmLeDuzK6SljsYN5PvRM";
+var TENANT="569001701001", STK="0010000";
+var UA_G="GeelyGalaxy/1.59.0 (com.geelygalaxy.customer; build:15900072; iOS 18.0) Alamofire/5.11.1";
+
+function signGalaxy(method,p,body,glUserId,token){
+ var md5=md5b64(body),hdrs=[["X-Ca-Key",GK],["X-Ca-Nonce",uuid()],["X-Ca-Signature-Method","HmacSHA256"],
+  ["X-Ca-Timestamp",String(Date.now())],["X-Ca-Version","1"],["gl_user_id",glUserId||""]];
+ if(token)hdrs.push(["token",token]);
+ var names=[],date=gmt8(),lines=[method,"application/json",md5,"application/json; charset=UTF-8",date],i;
+ for(i=0;i<hdrs.length;i++){names.push(hdrs[i][0]);lines.push(hdrs[i][0]+":"+hdrs[i][1]);}
+ lines.push(p);
+ var h={"User-Agent":"CA_iOS_SDK_2.0",Accept:"application/json","Content-Type":"application/json; charset=UTF-8",
+  Date:date,"Content-MD5":md5,"X-Ca-Signature":b64enc(hmacSha256(GS,lines.join("\n"))),
+  "X-Ca-Signature-Headers":names.join(","),tenantId:TENANT,appId:"galaxy-app",appVersion:"1.59.0",
+  gl_app_version:"1.59.0",gl_app_build:"15900072",platform:"IOS",deviceType:"IOS",gl_dev_platform:"iOS",gl_dev_brand:"Apple"};
+ for(i=0;i<hdrs.length;i++)h[hdrs[i][0]]=hdrs[i][1];
+ return h;}
+function signRecharge(method,p,body,token){
+ var md5=md5b64(body),hdrs=[["X-Ca-Key",RK],["X-Ca-Nonce",uuid()],["X-Ca-Signature-Method","HmacSHA256"],
+  ["X-Ca-Timestamp",String(Date.now())],["X-Ca-Version","1"]];
+ if(token)hdrs.push(["token",token]);
+ var names=[],date=gmt8(),lines=[method,"application/json",md5,"application/json; charset=UTF-8",date],i;
+ for(i=0;i<hdrs.length;i++){names.push(hdrs[i][0]);lines.push(hdrs[i][0]+":"+hdrs[i][1]);}
+ lines.push(p);
+ var h={"User-Agent":UA_G,Accept:"application/json","Content-Type":"application/json; charset=UTF-8",
+  Date:date,"Content-MD5":md5,"X-Ca-Signature":b64enc(hmacSha256(RS,lines.join("\n"))),
+  "X-Ca-Signature-Headers":names.join(",")};
+ for(i=0;i<hdrs.length;i++)h[hdrs[i][0]]=hdrs[i][1];
+ return h;}
+
+/* ============================ 网络 ============================ */
+function log(s,cls){
+ var e=document.getElementById("log");e.className="on";
+ var t=new Date().toTimeString().slice(0,8);
+ e.innerHTML+='<span class="'+(cls||"")+'">'+t+"  "+String(s).replace(/</g,"&lt;")+"</span>\n";
+ e.scrollTop=e.scrollHeight;}
+function hint(s,cls){var e=document.getElementById("hint");e.className="hint "+(cls||"");e.textContent=s;}
+
+async function call(base,path,method,body,opt){
+ var tk=(opt&&opt.token)||"";
+ var headers=base===GH?signGalaxy(method,path,body,"",tk):signRecharge(method,path,body,tk);
+ var r;
+ try{
+  r=await fetch(base+path,{method:method,headers:headers,mode:"cors",cache:"no-store",
+    body:method==="POST"?(body||""):undefined});
+ }catch(e){
+  throw new Error("网络不通：请确认 Loon 插件已启用且 MITM 已勾选（跨域需要插件放行）");
+ }
+ var txt=await r.text(),j=null;
+ try{j=JSON.parse(txt);}catch(e){}
+ return {status:r.status,json:j,text:txt};
+}
+
+/* ============================ 流程 ============================ */
+var CAPTCHA_ID="",gtObj=null,certifyId="",mobileData=null;
+
+document.getElementById("btnCode").onclick=async function(){
+ var b=this;b.disabled=true;
+ try{
+  log("① 取安全配置…");
+  var cfg=await call(GH,"/api/v1/security/config?type=GEE_TEST_V4","GET","");
+  if(!cfg.json||cfg.json.code!=="success"||!cfg.json.data||!cfg.json.data.captchaId){
+   b.disabled=false;log("安全配置失败："+cfg.text.slice(0,160),"err");
+   hint("网关没返回 captchaId，多半是插件没生效。","err");return;}
+  CAPTCHA_ID=cfg.json.data.captchaId;
+  log("② captchaId="+CAPTCHA_ID.slice(0,12)+"…");
+  if(typeof window.initGeetest!=="function"){
+   b.disabled=false;log("滑块 SDK 未加载（typeof initGeetest="+typeof window.initGeetest+"）","err");
+   hint("滑块 SDK 没加载出来，检查网络后刷新本页。","err");return;}
+  window.initGeetest({
+   captchaId:CAPTCHA_ID,product:"bind",protocol:"https://",
+   apiServers:["captcha4.geely.com"],staticServers:["captcha4.geely.com/www/js/"],
+   clientType:"h5",hideBar:[]
+  },function(obj){
+   gtObj=obj;
+   try{obj.appendTo(document.getElementById("gtCap"));}catch(e){}
+   var go=function(){try{obj.showBox();}catch(e){}};
+   if(typeof obj.onReady==="function")obj.onReady(go);else setTimeout(go,600);
+   obj.onSuccess(function(){
+    var v=obj.getValidate();
+    if(!v){log("滑块无结果","err");b.disabled=false;return;}
+    log("③ 滑块通过，校验中…");doValidate(v,b);
+   });
+   obj.onError(function(e){log("滑块异常："+JSON.stringify(e).slice(0,140),"err");b.disabled=false;});
+  });
+ }catch(e){b.disabled=false;log("异常："+e.message,"err");hint(e.message,"err");}
+};
+
+async function doValidate(v,btn){
+ try{
+  var r=await call(GH,"/api/v1/security/geeTestV4/validate","POST",JSON.stringify({
+    captchaOutput:v.captcha_output,passToken:v.pass_token,genTime:v.gen_time,
+    lotNumber:v.lot_number,captchaId:CAPTCHA_ID,clientType:"ios"}));
+  if(!r.json||r.json.code!=="success"||!r.json.data||!r.json.data.pass){
+   btn.disabled=false;log("滑块校验失败："+r.text.slice(0,160),"err");return;}
+  certifyId=r.json.data.certifyId;
+  log("④ 发送短信…");
+  var mobile=document.getElementById("mobile").value.trim();
+  var s=await call(GH,"/api/v1/login/sendSms","POST",JSON.stringify({mobile:mobile,certifyId:certifyId}));
+  if(!s.json||s.json.code!=="success"){
+   btn.disabled=false;log("发短信失败："+(s.json?s.json.message:s.text).slice(0,160),"err");return;}
+  document.getElementById("btnLogin").disabled=false;
+  log("⑤ 短信已发送，填码后点「完成绑定」","ok");
+  hint("短信已发出，填入 6 位验证码。","ok");
+ }catch(e){btn.disabled=false;log("异常："+e.message,"err");hint(e.message,"err");}
+}
+
+document.getElementById("btnLogin").onclick=async function(){
+ var b=this;b.disabled=true;
+ try{
+  var mobile=document.getElementById("mobile").value.trim();
+  var code=document.getElementById("code").value.trim();
+  if(!/^\d{4,8}$/.test(code)){b.disabled=false;log("验证码格式不对","err");return;}
+  log("⑥ 登录…");
+  var p="/api/v1/login/mobileCodeLogin?mobile="+encodeURIComponent(mobile)+"&verificationCode="+encodeURIComponent(code);
+  var r=await call(GH,p,"POST","");
+  if(!r.json||r.json.code!=="success"){
+   b.disabled=false;log("登录失败："+r.text.slice(0,180),"err");return;}
+  var d=r.json.data||{},ct=d.centerTokenDto||{},cu=d.centerUserInfoDto||{};
+  mobileData={centerToken:ct.token||"",centerRefreshToken:ct.refreshToken||"",userId:String(cu.id||"")};
+  log("登录成功 userId="+mobileData.userId);
+
+  log("⑦ 换设备网关 token…");
+  var r2=await call(GH,"/api/v1/oauth2/code?client_id=30000023&response_type=code&scope=snsapiUserinfo,snsapiMobile","GET","",{token:mobileData.centerToken});
+  var oc=r2.json&&r2.json.data&&r2.json.data.code;
+  if(!oc){log("oauth2/code 失败："+r2.text.slice(0,160),"err");b.disabled=false;return;}
+  var r3=await call(RH,"/gep/v2/common/getTokenByCode","POST",
+    JSON.stringify({sourceTypeKey:STK,code:oc}),{});
+  var d3=r3.json&&r3.json.data;
+  if(!d3||!d3.authToken){log("getTokenByCode 失败："+r3.text.slice(0,160),"err");b.disabled=false;return;}
+  var st={
+    userId:String(d3.userId||mobileData.userId),
+    rechargeToken:d3.authToken,
+    rechargeRefreshToken:d3.refreshToken||"",
+    centerToken:mobileData.centerToken,
+    centerRefreshToken:mobileData.centerRefreshToken,
+    exp:Date.now()+1500*1000,
+    sinceRefresh:Date.now()
+  };
+  log("⑧ 读取设备…");
+  var lr=await call(RH,"/gep/v2/home/charge/getMyEquipments","POST",
+    JSON.stringify({sourceTypeKey:STK,userId:st.userId}),{token:st.rechargeToken});
+  var items=(lr.json&&lr.json.data&&lr.json.data.resultList)||[];
+  if(items.length){st.lastEquipmentId=items[0].equipmentId;st.lastProviderNo=items[0].providerNo;}
+
+  log("⑨ 写入本机 Loon…");
+  var b64=b64enc(utf8(JSON.stringify(st)));
+  var sr=await call(GH,"/__bootstrap?st="+encodeURIComponent(b64),"GET","");
+  if(!sr.json||sr.json.ok!==true){log("写入失败："+sr.text.slice(0,160),"err");b.disabled=false;
+   hint("登录成功但写入失败，检查插件是否最新版。","err");return;}
+
+  log("完成：账号已绑定，设备 "+(items.length?(items[0].equipmentName||items[0].equipmentId):"（未取到）"),"ok");
+  hint("绑定完成，回极氪 App → 家充桩 就能看到你的桩了。","ok");
+  document.getElementById("btnCode").disabled=true;
+  this.textContent="已完成";
+ }catch(e){b.disabled=false;log("异常："+e.message,"err");hint(e.message,"err");}
+};
+</script>
+</body>
+</html>
