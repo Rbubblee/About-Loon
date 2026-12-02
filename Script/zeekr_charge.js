@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.10 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.11 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -856,6 +856,9 @@ function proxy(host, method, path, body, origin, acrh) {
         body: JSON.stringify({ code: "plugin-error", message: "插件转发失败：" + String(e) }) } });
     }
     var txt = data == null ? "" : (typeof data === "string" ? data : b64ToStr(data));
+    // 关键：代理是"自己发的请求"，响应阶段规则不会再跑一遍，所以得在这里手动收会话
+    // （登录成功后 centerToken 就落在这儿，否则下一步 oauth2/code 会报 user-login-invalid-expired）
+    try { capture(txt); } catch (e) {}
     $done({ response: { status: (r && r.status) || 200, headers: headers, body: txt } });
   });
 }
