@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.7 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.8 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -23,6 +23,7 @@ var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
 // 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
 var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
 var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
+var FUNC_TIP = "点击\u201c管理\u201d长按拖动排序，前3功能将展示在主页";
 // 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
 // 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
@@ -646,6 +647,10 @@ function shapeConfig(dd, id, no) {
     item("warranty", "保修：" + (dd.warrantyStartTime || "-") + " 至 " + (dd.warrantyEndTime || "-")),
     item("phone", "厂家电话：" + (dd.manufacturerPhone || "-"))
   ];
+  // 原生「关于充电桩」里还有一个可点的「帮助中心」，顺手接上（同域 H5 页，不会跳空）
+  var help = item("help", "帮助中心");
+  help.jumpUrl = H5BASE + "/support/center";
+  about.push(help);
   return {
     code: "0", message: "SUCCESS",
     data: {
@@ -663,8 +668,18 @@ function shapeConfig(dd, id, no) {
         avatarUrl: face, userAvatar: face,
         bindTime: owner.bindTime || dd.bindTime || ""
       },
-      equipmentFuncConfig: { itemModelList: funcList(dd, id, no) },
-      equipmentAboutConfig: { itemModelList: about }
+      // 段落标题/说明也照原生给上：原生这两块是数据渲染的，不给就是光秃秃一排项。
+      // 字段名拿不到原样，就按常见叫法多给几个别名，多的键原生会忽略。
+      equipmentFuncConfig: {
+        title: "桩功能", name: "桩功能",
+        subTitle: FUNC_TIP, subDesc: FUNC_TIP, desc: FUNC_TIP,
+        manageText: "管理", manage: "管理", showManage: 1,
+        itemModelList: funcList(dd, id, no)
+      },
+      equipmentAboutConfig: {
+        title: "关于充电桩", name: "关于充电桩",
+        itemModelList: about
+      }
     }
   };
 }
