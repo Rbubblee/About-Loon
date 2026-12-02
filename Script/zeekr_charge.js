@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.6 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.7 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -612,7 +612,10 @@ function funcList(dd, id, no) {
   for (var n = 0; n < seq.length; n++) {
     var code = String(seq[n].code), route = ROUTES[code] || "";
     out.push({
-      code: code, desc: seq[n].desc,
+      // code 换成原生不认识的名字：实测原生对认识的 code 走"内置图标"，压根不去取 lightIconUrl
+      // （Loon 请求记录里 images/icons 一条都没有）。换名后它退化成和「银河账号登录」一样的
+      // 未知项处理，才会去读我们给的图；跳转本来就靠 jumpUrl，不受影响。
+      code: "lg_" + code, desc: seq[n].desc,
       lightIconUrl: iconOf(code, false), darkIconUrl: iconOf(code, true),
       iconUrl: iconOf(code, false),
       jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
