@@ -1,5 +1,5 @@
 #!name=ZEEKR NOAD
-#!desc=极氪App基础去广告 v13（自检版）。1)「我的」页顶部广告横幅：删 tag=HAIBAO 容器里 orderNo=1 的槽位，不认文案，换任何创意都照样没；2) 社区/首页浮窗（当前邀好友得好礼）：getBrandCare415Info 请求级合成 isShow=0。插件里带一条「ZEEKR 自检」脚本，手动运行一次即可确认脚本能否下载执行（弹通知=链路通，不弹=脚本没跑到）。其余功能位（邀请好友/服务大厅/卡包/极分/订单）与社区 banner 不动。
+#!desc=极氪App去广告 v14（分层诊断版）。1)「我的」页广告横幅：删 tag=HAIBAO 容器里 orderNo=1 的槽位，不认文案；2) 社区/首页浮窗：getBrandCare415Info 请求级合成 isShow=0。本版每条规则都会在命中时弹一条通知，用来区分「脚本没跑到」和「脚本跑了但没改对」。若一条通知都不弹，说明 Loon 没解开该域名的 HTTPS，问题在 MitM 而不是匹配规则。
 #!openUrl=https://apps.apple.com/app/id1572626106
 #!homepage=https://github.com/Rbubblee/About-Loon/blob/main/Plugin/Zeekr_remove_ads.lpx
 #!system=iOS,iPadOS
@@ -10,17 +10,20 @@
 #!date=2026-12-02
 
 [Script]
-; -------- 自检：手动运行一次，确认脚本链路 --------
-generic script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_diag_v13.js, tag=ZEEKR自检(先跑这条), enable=true, timeout=10
+; -------- 自检：手动运行一次，确认脚本能下载能执行（不需要 MitM） --------
+generic script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_diag_v13.js, tag=ZEEKR自检(先跑这条)
 
 ; -------- 浮窗：请求级直接合成「无浮窗」，不发上游 --------
-http-request ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_v13.js, requires-body=false, timeout=10, tag=zeekr.v13.float.req, enable=true
+http-request ^https?://api-gw-toc\.zeekrlife\.com/zeekrlife-app-user/anniversary/2022/open/getBrandCare script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_v14.js, tag=zeekr.v14.float.req
 
 ; -------- 浮窗：响应级兜底 --------
-http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_resp_v13.js, requires-body=true, timeout=10, tag=zeekr.v13.float.resp, enable=true
+http-response ^https?://api-gw-toc\.zeekrlife\.com/zeekrlife-app-user/anniversary/2022/open/getBrandCare script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_resp_v14.js, requires-body=true, tag=zeekr.v14.float.resp
 
 ; -------- 我的页广告横幅：删 orderNo=1 槽位 --------
-http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-mp-bnr\/open\/v1\/container\/page.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_noad_v13.js, requires-body=true, timeout=10, tag=zeekr.v13.banner, enable=true
+http-response ^https?://api-gw-toc\.zeekrlife\.com/zeekrlife-mp-bnr/open/v1/container/page script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_noad_v14.js, requires-body=true, tag=zeekr.v14.banner
+
+; -------- 探针：该域名任意请求被脚本看见即弹通知（证明 MitM 已解密） --------
+http-request ^https?://api-gw-toc\.zeekrlife\.com/ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_probe_v14.js, tag=zeekr.v14.probe
 
 [MitM]
 hostname = api-gw-toc.zeekrlife.com
