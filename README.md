@@ -34,12 +34,50 @@ https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/Zeekr_remove_a
 - MitM 主机名需包含：`api-gw-toc.zeekrlife.com`、`zkmall-apigw.halvie.com`
 - **Loon 设置中的「脚本」开关必须打开**（与 MitM、重写是三个独立开关）
 
+## Midea NOAD（美的美居去广告）
+
+订阅地址：
+
+```
+https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/Midea_remove_ads.lpx
+```
+
+### 屏蔽范围
+
+| 类别 | 接口 |
+| --- | --- |
+| 开屏 / 首页广告配置 | `/v3/advertisement/get` |
+| CMS 广告位列表 | `/api/mcsp_cc/cc-web/mcsp/content/external/ad/list.do`、`listByAdPosCodes.do` |
+| 广告页信息 | `/api/cms_api/cc-web/mcsp/content/external/ad/toc/positionPage/ne/list.do` |
+| 广告曝光上报 | `/api/cms_api/cc-web/mcsp/content/external/ad/ne/exposure.do` |
+| 第三方广告与归因 | 穿山甲、Mintegral、Sigmob、Appsflyer、Adjust、GrowingIO 等 |
+
+对应客户端类：`BHAdvertLaunchView`（开屏）、`BHAdvertHomeBannerView`（首页）、`BHAdvertMineBannerView`（我的页）、`MALL_INDEX_POPUP_AD`（商城弹窗）。
+
+### 为什么 v1 无效
+
+美居的广告是**自营**的，走自家 CMS，不挂第三方广告联盟。v1 只拦第三方 SDK 域名，等于拦空气。
+
+同时 v1 有几条规则会**误伤功能**：
+
+- `jpush.cn` / `jiguang.cn` —— JPush 是设备告警推送的唯一通道（包内 814 处引用），拦掉后门锁、烟感、完成提醒全部收不到，且极光认证还承担一键登录。
+- `alibaba.com` —— 阿里云 OSS 图片上传。
+- `jd.com` —— 商城商品跳转。
+- `volcengine.com` / `flurry.com` / `xiaomi.com` / `vivo.com.cn` / `hicloud.com` / `alicdn.com` —— 包内 **0 次引用**，纯空转。
+
+### 依赖与风险
+
+- Loon 3.3.8 及以上
+- 开启 MitM 并信任证书，主机名需包含 `www.smartmidea.net`、`mp-prod.smartmidea.net`
+- **美居存在证书绑定**。若启用 MitM 后 App 整体断网，删除插件中 `[URL Rewrite]` 与 `[MitM]` 两段即可恢复联网（此时仅保留域名规则）
+- 使用 `reject-dict` 返回空 JSON 而非直接断连，避免客户端卡在超时上白屏
+
 ## 其他插件
 
 | 文件 | 说明 |
 | --- | --- |
 | `Plugin/充电桩修改.lpx` | 家充桩页面接入银河家充桩数据，依赖 `Script/charge_*.js` |
-| `Plugin/Midea_remove_ads.lpx` | 美的美居 App 去广告与第三方追踪屏蔽 |
+| `Plugin/Midea_remove_ads.lpx` | 美的美居 App 去广告，见上方章节 |
 | `Plugin/ChangeUA.plugin` | 指定网站替换 User-Agent |
 | `Plugin/EmbyPremiere解锁.plugin` | Emby 配置增强 |
 
