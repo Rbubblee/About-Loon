@@ -1,11 +1,12 @@
-// zeekr_charge.js v15.2 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.3 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
 //   B. http-response  galaxy-user-api/*     被动接住银河 App 自己的会话（可选，兜底引导）
 //   C. cron                                 每日续一次 token
 //   D. http-request/response  银河三域名      给登录页代签名 + 落库（家充桩功能项里的「银河账号登录」）
-//   E. http-response  c-h5-prod/墙盒页面      没登录/登录失效时 302 到登录页，避免"装完进不去"
+//   E. http-response  c-h5-prod/墙盒页面      没登录/登录失效时 302 到登录页；登录后在页面里挂一个
+//                                            轻量心跳，状态真变了才让页面自己重拉（无感刷新）
 var ZK = "https://sea-home-prod.haohanpower.tech";
 var GH = "https://galaxy-user-api.geely.com";
 var RH = "https://api-recharge.geely.com";
@@ -824,6 +825,7 @@ function loginFlow(u, hasResp) {
   }
 
   if (/\/__bootstrap(\?|$)/.test(u)) return bootstrap(origin, acrh);
+  if (/\/__live(\?|$)/.test(u)) return live(origin, acrh);
 
   if (method === "OPTIONS") {
     return $done({ response: { status: 204, headers: corsHeaders(origin, acrh), body: "" } });
@@ -845,6 +847,63 @@ function loginFlow(u, hasResp) {
   }
 
   $done({});
+}
+
+// ------------------------------------------------------------------ 心跳：把"实时性"补回来
+// 极氪的实时状态是 socket.io 推的（WebSocket 101），Loon 改不了 WS 帧，页面本身也不轮询，
+// 所以只有进页面那一下是新的。这里换个思路：页面里挂一个 15 秒的心跳，问本脚本要一次最新状态
+// （/__live，脚本侧代签名直连银河），只有"状态真的变了"才让页面自己重拉一次数据。
+var LIVE_API = GH + "/__live";
+var LIVE_JS = ''
++ '(function(){try{'
++ 'if(window.__lgLive)return;window.__lgLive=1;'
++ 'var hits=0,cool=0,last="";'
++ 'try{var op=XMLHttpRequest.prototype.open;'
++ 'XMLHttpRequest.prototype.open=function(m,u){try{if(String(u).indexOf("/app/")>=0)hits++;}catch(e){}return op.apply(this,arguments);};}catch(e){}'
++ 'function boom(){if(Date.now()<cool)return;cool=Date.now()+20000;try{location.reload();}catch(e){}}'
++ 'function tick(){'
++ 'if(document.visibilityState&&document.visibilityState!=="visible")return;'
++ 'var x=new XMLHttpRequest();'
++ 'x.open("GET","' + LIVE_API + '?t="+Date.now(),true);'
++ 'x.onload=function(){'
++ 'var j=null;try{j=JSON.parse(x.responseText);}catch(e){return;}'
++ 'if(!j||!j.sig)return;'
++ 'if(!last){last=j.sig;return;}'
++ 'if(j.sig===last)return;'
++ 'last=j.sig;'
++ 'var before=hits;'
++ 'try{document.dispatchEvent(new Event("visibilitychange"));}catch(e){}'
++ 'try{window.dispatchEvent(new Event("focus"));}catch(e){}'
++ 'setTimeout(function(){'
++ 'if(hits!==before)return;'
++ 'var a=document.activeElement;'
++ 'if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName))return;'
++ 'boom();'
++ '},1500);'
++ '};'
++ 'x.onerror=function(){};'
++ 'x.send();'
++ '}'
++ 'setInterval(tick,15000);'
++ 'setTimeout(tick,3000);'
++ '}catch(e){}})();';
+
+// /__live：给页面的心跳口，返回一个只够判断"变没变"的指纹
+function live(origin, acrh) {
+  var s = loadState();
+  var eid = s.lastEquipmentId, pno = s.lastProviderNo || "";
+  if (!eid) return respond({ ok: false, msg: "no-equipment" }, origin, acrh);
+  gep("/gep/v1/home/charge/getChargeStatus",
+    { sourceTypeKey: STK, userId: s.userId, equipmentId: eid, providerNo: pno },
+    function (e, r, t) {
+      var j = jget(t) || {}, d = j.data || {};
+      // 银河空闲时回 1200 且 data 为空，此时也要给一个稳定指纹，别让它来回抖
+      var st = d.connectorStatus != null ? d.connectorStatus
+             : (d.status != null ? d.status : (String(j.code) === "1200" ? "idle" : ""));
+      var oid = d.orderId || d.chargeOrderId || d.chargeOrderNo || "";
+      var sig = String(st) + "|" + String(oid);
+      respond({ ok: true, sig: sig, status: st, desc: d.connectorStatusDesc || d.statusDesc || "", ts: Date.now() }, origin, acrh);
+    });
 }
 
 // ------------------------------------------------------------------ 入口
@@ -871,8 +930,16 @@ function main() {
 
   // E. 墙盒 H5：没登录/登录失效就直接 302 去登录页（装完插件第一次也能进去，不会卡死）
   if (/^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\//.test(url)) {
-    if (hasResp && !/[?&]__nologin=1/.test(url) && !isLogged()) {
+    if (!hasResp) { $done({}); return; }
+    if (!/[?&]__nologin=1/.test(url) && !isLogged()) {
       $done({ status: 302, headers: { Location: LOGIN, "Cache-Control": "no-store" }, body: "" });
+      return;
+    }
+    // 登录状态下只做一件事：在 </body> 前挂心跳。改不动就原样放过，绝不冒风险
+    var html = "";
+    try { html = $response.body || ""; } catch (e) { html = ""; }
+    if (typeof html === "string" && html.indexOf("__lgLive") < 0 && html.indexOf("</body>") > 0) {
+      $done({ body: html.replace("</body>", "<script>" + LIVE_JS + "</script></body>") });
       return;
     }
     $done({});
