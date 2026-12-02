@@ -48,7 +48,7 @@
 
   <div class="card">
     <label>手机号</label>
-    <input id="mobile" inputmode="numeric" autocomplete="tel" value="" placeholder="银河账号手机号">
+    <input id="mobile" inputmode="numeric" autocomplete="tel" placeholder="银河账号手机号">
 
     <button id="btnCode">发送验证码</button>
     <div id="gtCap"></div>
@@ -61,9 +61,10 @@
     <pre id="log"></pre>
 
     <details>
-      <summary>失败怎么办</summary>
+      <summary>怎么进来的 / 失败怎么办</summary>
       <div style="margin-top:8px">
-        1. 先在 Loon 装好「充电桩-银河数据」插件并启用，MITM 里要有
+        入口：极氪 App → 爱车 → 家充桩 → 设备功能，最后一行「银河账号登录」。<br>
+        1. Loon 里要装好并启用「充电桩-银河数据（原生通道）」插件，MITM 里要有
         <code>galaxy-user-api.geely.com</code>、<code>api-recharge.geely.com</code>、<code>captcha4.geely.com</code>。<br>
         2. 页面提示「网络不通」→ 基本就是插件没生效（本页要靠插件签名与放行跨域）。<br>
         3. 滑块不出来 → 刷新本页；还不行就切到蜂窝网络再试。<br>
