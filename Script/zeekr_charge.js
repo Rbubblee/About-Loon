@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.11 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.12 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -28,17 +28,19 @@ var FUNC_TIP = "点击\u201c管理\u201d长按拖动排序，前3功能将展示
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
 // 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
 var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@c30a167/images/icons/";
+// 注意：极氪 App 取图时会把末尾的 ".png" 剥掉（抓包实测：给 record.png，它请求 .../icons/record），
+// 所以仓库里同时放了不带扩展名的同名文件，这里也只写不带扩展名的名字。
 var ICONS = {
-  "5": "record.png",   // 充电记录
-  "6": "check.png",    // 家桩自检
-  "4": "ota.png",      // 设备升级
-  "9": "pnp.png",      // 即插即充
-  "2": "card.png",     // 卡片管理
-  "17": "net.png",     // 联网服务
-  "7": "share.png"     // 家桩分享
+  "5": "record",   // 充电记录
+  "6": "check",    // 家桩自检
+  "4": "ota",      // 设备升级
+  "9": "pnp",      // 即插即充
+  "2": "card",     // 卡片管理
+  "17": "net",     // 联网服务
+  "7": "share"     // 家桩分享
 };
 function iconOf(code, dark) {
-  return ICONS[code] ? ICON_BASE + ICONS[code].replace(".png", dark ? "-dark.png" : "") : "";
+  return ICONS[code] ? ICON_BASE + ICONS[code] + (dark ? "-dark" : "") : "";
 }
 
 // ------------------------------------------------------------------ base64
@@ -641,7 +643,7 @@ function funcList(dd, id, no) {
   // 唯一新增项：银河账号登录（jumpUrl 指向登录页，不占新规则、不占新域名）
   out.push({
     code: "galaxy_login", desc: "银河账号登录",
-    lightIconUrl: ICON_BASE + "login.png", darkIconUrl: ICON_BASE + "login-dark.png",
+    lightIconUrl: ICON_BASE + "login", darkIconUrl: ICON_BASE + "login-dark",
     jumpUrl: LOGIN,
     callbackData: null, callbackValue: null, showRedDot: false
   });
