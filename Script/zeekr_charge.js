@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.3 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.4 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -23,20 +23,21 @@ var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
 // 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
 var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
 var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
-// 功能项图标：同一套圆底+金渐变+白线，放 images/icons/ 一张一张，代码只认名字
+// 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
+// 放在 images/icons/，同名文件替换即可换图，不用动脚本
 var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/icons/";
 var ICONS = {
-  "0": "charge.png",   // 设备充电
-  "1": "bt.png",       // 蓝牙连接
-  "2": "card.png",     // 卡片管理
-  "4": "ota.png",      // 设备升级
   "5": "record.png",   // 充电记录
   "6": "check.png",    // 家桩自检
-  "7": "share.png",    // 家桩分享
-  "8": "auth.png",     // 身份验证
+  "4": "ota.png",      // 设备升级
   "9": "pnp.png",      // 即插即充
-  "17": "net.png"      // 联网服务
+  "2": "card.png",     // 卡片管理
+  "17": "net.png",     // 联网服务
+  "7": "share.png"     // 家桩分享
 };
+function iconOf(code, dark) {
+  return ICONS[code] ? ICON_BASE + ICONS[code].replace(".png", dark ? "-dark.png" : "") : "";
+}
 
 // ------------------------------------------------------------------ base64
 var B64C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -591,15 +592,27 @@ function funcList(dd, id, no) {
     "6": NOTICE + "?k=check",
     "8": NOTICE + "?k=auth"
   };
+  // 原生「配置中心 → 桩功能」的顺序：记录 / 自检 / 升级 / 即插即充 / 卡片 / 联网
+  // 首页只显示前 3 个，所以顺序就是首页那排图标；原生没有的项（设备充电/蓝牙/身份验证）直接不出现
+  var ORDER = ["5", "6", "4", "9", "2", "17", "7"];
+  var SKIP = { "0": 1, "1": 1, "8": 1 };
   var qs = "?isHiddenNav=1&equipmentId=" + encodeURIComponent(dd.equipmentId || id) +
            "&providerNo=" + encodeURIComponent(dd.providerNo || no);
-  var out = [], list = dd.equipFuncInfoList || [];
-  for (var i = 0; i < list.length; i++) {
-    var code = String(list[i].code), route = ROUTES[code] || "";
-    var ic = ICONS[code] ? ICON_BASE + ICONS[code] : "";
+  var raw = dd.equipFuncInfoList || [], pool = {}, out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var c0 = String(raw[i].code);
+    if (!SKIP[c0]) pool[c0] = raw[i];
+  }
+  var seq = [], seen = {};
+  for (var k = 0; k < ORDER.length; k++) {
+    if (pool[ORDER[k]]) { seq.push(pool[ORDER[k]]); seen[ORDER[k]] = 1; }
+  }
+  for (var c in pool) if (!seen[c]) seq.push(pool[c]);   // 以后银河加了新项，接在后面不丢
+  for (var n = 0; n < seq.length; n++) {
+    var code = String(seq[n].code), route = ROUTES[code] || "";
     out.push({
-      code: code, desc: list[i].desc,
-      lightIconUrl: ic, darkIconUrl: ic,
+      code: code, desc: seq[n].desc,
+      lightIconUrl: iconOf(code, false), darkIconUrl: iconOf(code, true),
       jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
       callbackData: null, callbackValue: null, showRedDot: false
     });
@@ -607,7 +620,7 @@ function funcList(dd, id, no) {
   // 唯一新增项：银河账号登录（jumpUrl 指向登录页，不占新规则、不占新域名）
   out.push({
     code: "galaxy_login", desc: "银河账号登录",
-    lightIconUrl: ICON_BASE + "login.png", darkIconUrl: ICON_BASE + "login.png",
+    lightIconUrl: ICON_BASE + "login.png", darkIconUrl: ICON_BASE + "login-dark.png",
     jumpUrl: LOGIN,
     callbackData: null, callbackValue: null, showRedDot: false
   });
