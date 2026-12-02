@@ -1,5 +1,5 @@
 #!name=ZEEKR NOAD
-#!desc=极氪App基础去广告 v12（完全重构，只保留两个真实广告位）。1)「我的」页顶部「宝藏精选·作品上传」广告横幅：按 orderNo=1 槽位删除，不认文案，换任何广告创意都照样不显示；2) 社区/首页右侧营销浮窗（当前「邀好友得好礼」）：getBrandCare415Info 请求级直接合成 isShow=0，浮窗不再下发。其余功能位（邀请好友/服务大厅/卡包/极分/订单/活动）与社区 banner 均不触碰。
+#!desc=极氪App基础去广告 v13（自检版）。1)「我的」页顶部广告横幅：删 tag=HAIBAO 容器里 orderNo=1 的槽位，不认文案，换任何创意都照样没；2) 社区/首页浮窗（当前邀好友得好礼）：getBrandCare415Info 请求级合成 isShow=0。插件里带一条「ZEEKR 自检」脚本，手动运行一次即可确认脚本能否下载执行（弹通知=链路通，不弹=脚本没跑到）。其余功能位（邀请好友/服务大厅/卡包/极分/订单）与社区 banner 不动。
 #!openUrl=https://apps.apple.com/app/id1572626106
 #!homepage=https://github.com/Rbubblee/About-Loon/blob/main/Plugin/Zeekr_remove_ads.lpx
 #!system=iOS,iPadOS
@@ -10,20 +10,17 @@
 #!date=2026-12-02
 
 [Script]
-; ================================================================
-; v12 完全重构：3 条规则，3 个独立脚本文件，各管一件事，互不共用
-;   （v10/v11 的教训：同一 script-path 同时挂请求与响应，容易只执行一次）
-;
-;  1) 浮窗（请求级，最彻底）：getBrandCare415Info 不回源，直接给空浮窗
-;  2) 浮窗（响应级兜底）：万一 Loon 不支持请求级合成，改响应关掉
-;  3) 我的页广告横幅（响应级）：只删 tag=HAIBAO 容器里 orderNo=1 的槽位
-; ================================================================
+; -------- 自检：手动运行一次，确认脚本链路 --------
+generic script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_diag_v13.js, tag=ZEEKR自检(先跑这条), enable=true, timeout=10
 
-http-request ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare415Info.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_v12.js?v=1202, tag=zeekr.v12.float.req
+; -------- 浮窗：请求级直接合成「无浮窗」，不发上游 --------
+http-request ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_v13.js, requires-body=false, timeout=10, tag=zeekr.v13.float.req, enable=true
 
-http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare415Info.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_resp_v12.js?v=1202, requires-body=true, timeout=10, tag=zeekr.v12.float.resp
+; -------- 浮窗：响应级兜底 --------
+http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-app-user\/anniversary\/2022\/open\/getBrandCare.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_float_resp_v13.js, requires-body=true, timeout=10, tag=zeekr.v13.float.resp, enable=true
 
-http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-mp-bnr\/open\/v1\/container\/page.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_noad_v12.js?v=1202, requires-body=true, timeout=10, tag=zeekr.v12.banner
+; -------- 我的页广告横幅：删 orderNo=1 槽位 --------
+http-response ^https?:\/\/api-gw-toc\.zeekrlife\.com\/zeekrlife-mp-bnr\/open\/v1\/container\/page.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_noad_v13.js, requires-body=true, timeout=10, tag=zeekr.v13.banner, enable=true
 
 [MitM]
 hostname = api-gw-toc.zeekrlife.com
