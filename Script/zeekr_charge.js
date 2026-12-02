@@ -1,8 +1,9 @@
-// zeekr_charge.js v15.0 —— 极氪家充桩：原生请求路径 + 银河数据源
-// 设计原则：一个脚本、三条规则、两个 MITM 域名、零外部服务。
+// zeekr_charge.js v15.1 —— 极氪家充桩：原生请求路径 + 银河数据源
+// 设计原则：一个脚本、四条规则、四个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //   B. http-response  galaxy-user-api/*     被动接住银河 App 自己的会话（可选，兜底引导）
 //   C. cron                                 每日续一次 token
+//   D. http-request/response  银河三域名      给登录页代签名 + 落库（家充桩功能项里的「银河账号登录」）
 var ZK = "https://sea-home-prod.haohanpower.tech";
 var GH = "https://galaxy-user-api.geely.com";
 var RH = "https://api-recharge.geely.com";
@@ -16,6 +17,9 @@ var PK = "galaxy_state_v1";
 var UA_Z = "ZeekrLife/5.1.1 (com.zeekrlife.mobile; build:50101001; iOS 18.0) Alamofire/5.11.1";
 var UA_G = "GeelyGalaxy/1.59.0 (com.geelygalaxy.customer; build:15900072; iOS 18.0) Alamofire/5.11.1";
 var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
+// 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
+var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
+var ICON = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png";
 
 // ------------------------------------------------------------------ base64
 var B64C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -507,6 +511,13 @@ function funcList(dd, id, no) {
       callbackData: null, callbackValue: null, showRedDot: false
     });
   }
+  // 唯一新增项：银河账号登录（jumpUrl 指向登录页，不占新规则、不占新域名）
+  out.push({
+    code: "galaxy_login", desc: "银河账号登录",
+    lightIconUrl: ICON, darkIconUrl: ICON,
+    jumpUrl: LOGIN,
+    callbackData: null, callbackValue: null, showRedDot: false
+  });
   return out;
 }
 function item(code, desc) {
@@ -630,6 +641,100 @@ function capture(txt) {
   if (changed) saveState();
 }
 
+// ------------------------------------------------------------------ 登录页支持（可选入口）
+// 只有「银河账号登录」这一行用得到：页面是纯静态 GitHub Pages，自己不签名。
+//   带 __lg=1 的请求 → 补 X-Ca 签名后放行（浏览器不能设 Date，必须由这里签）
+//   /__bootstrap    → 直接把 Loon 里的会话收尾、回 JSON 给页面
+// 其余银河流量（银河 App 自己）原样放过，行为不变。
+var ALLOW_ORIGIN = /^https?:\/\/(rbubblee\.github\.io|raw\.githack\.com|cdn\.jsdelivr\.net|raw\.githubusercontent\.com|127\.0\.0\.1|localhost)(:\d+)?$/;
+
+function corsHeaders(origin, acrh) {
+  return {
+    "Access-Control-Allow-Origin": origin || "*",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": acrh || "*",
+    "Access-Control-Expose-Headers": "*",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin"
+  };
+}
+function splitUrl(u) {
+  var i = u.indexOf("://");
+  var j = u.indexOf("/", i + 3);
+  if (j < 0) return { host: u.slice(i + 3), path: "/" };
+  return { host: u.slice(i + 3, j), path: u.slice(j) };
+}
+function signFor(host, method, path, body) {
+  var s = loadState();
+  if (host.indexOf("api-recharge") >= 0) {
+    var tk = /getTokenByCode/.test(path) ? "" : (s.rechargeToken || "");
+    return signRecharge(method, path, body || "", tk);
+  }
+  return signGalaxy(method, path, body || "", s.userId || "", s.centerToken || "");
+}
+function respond(obj, origin, acrh) {
+  var h = corsHeaders(origin, acrh);
+  h["Content-Type"] = "application/json; charset=UTF-8";
+  $done({ response: { status: 200, headers: h, body: JSON.stringify(obj) } });
+}
+
+// 页面第 ⑧ 步：确认凭据齐了，顺手记住设备号，回一句"绑好了"
+function bootstrap(origin, acrh) {
+  var s = loadState();
+  if (!s.rechargeToken || !s.centerRefreshToken) {
+    return respond({ ok: false, msg: "凭据不完整，请重新走一遍登录" }, origin, acrh);
+  }
+  gep("/gep/v2/home/charge/getMyEquipments", { sourceTypeKey: STK, userId: s.userId }, function (e, r, t) {    var name = "";
+    var list = ((jget(t) || {}).data || {}).resultList || [];
+    if (list.length) {
+      s.lastEquipmentId = list[0].equipmentId;
+      s.lastProviderNo = list[0].providerNo;
+      saveState();
+      name = list[0].equipmentName || "";
+    }
+    remind("bind", "充电桩已绑定", name || "银河账号已接通", "回极氪 App → 家充桩");
+    respond({ ok: true, userId: s.userId, equipmentId: s.lastEquipmentId || "", name: name }, origin, acrh);
+  });
+}
+
+function loginFlow(u, hasResp) {
+  var method = "GET", hdrs = {};
+  try { method = ($request && $request.method) || "GET"; } catch (e) {}
+  try { hdrs = ($request && $request.headers) || {}; } catch (e) {}
+  var origin = hdrs.origin || hdrs.Origin || "";
+  var acrh = hdrs["access-control-request-headers"] || hdrs["Access-Control-Request-Headers"] || "";
+
+  // 响应阶段：补 CORS（页面是跨域调的），顺手收下 token
+  if (hasResp) {
+    try { capture($response.body || ""); } catch (e) {}
+    if (origin && ALLOW_ORIGIN.test(origin)) return $done({ headers: corsHeaders(origin, acrh) });
+    return $done({});
+  }
+
+  if (/\/__bootstrap(\?|$)/.test(u)) return bootstrap(origin, acrh);
+
+  if (method === "OPTIONS") {
+    return $done({ response: { status: 204, headers: corsHeaders(origin, acrh), body: "" } });
+  }
+
+  if (/[?&]__lg=1/.test(u)) {
+    var parts = splitUrl(u);
+    var path = parts.path.replace(/([?&])__lg=1&?/, function (m0, sep) { return sep === "?" ? "?" : "&"; });
+    path = path.replace(/[?&]$/, "").replace("?&", "?");
+    var body = "";
+    try { body = $request.body || ""; } catch (e) { body = ""; }
+    if (body && typeof body !== "string") body = "";
+    var signed = signFor(parts.host, method, path, body);
+    var out = {};
+    for (var k in signed) out[k] = signed[k];
+    out["Content-Type"] = "application/json; charset=UTF-8";
+    if (!body && method === "GET") out["Content-Length"] = "0";
+    return $done({ url: "https://" + parts.host + path, headers: out });
+  }
+
+  $done({});
+}
+
 // ------------------------------------------------------------------ 入口
 function main() {
   var hasResp = typeof $response !== "undefined" && $response;
@@ -645,10 +750,10 @@ function main() {
   }
   if (selfReq) { $done({}); return; }
 
-  // B. 银河 App 会话捕获（只写库，不改响应）
-  if (hasResp && /galaxy-user-api\.geely\.com/.test(url)) {
-    try { capture($response.body || ""); } catch (e) {}
-    $done({});
+  // D. 登录页（galaxy-user-api / api-recharge / captcha4）：只认带 __lg=1 或 __bootstrap 的请求，
+  //    其余银河流量原样放过，不改变银河 App 自己的行为
+  if (/^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\//.test(url)) {
+    loginFlow(url, hasResp);
     return;
   }
 
