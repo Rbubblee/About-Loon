@@ -22,7 +22,20 @@ var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
 // 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
 var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
 var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
-var ICON = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png";
+// 功能项图标：同一套圆底+金渐变+白线，放 images/icons/ 一张一张，代码只认名字
+var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/icons/";
+var ICONS = {
+  "0": "charge.png",   // 设备充电
+  "1": "bt.png",       // 蓝牙连接
+  "2": "card.png",     // 卡片管理
+  "4": "ota.png",      // 设备升级
+  "5": "record.png",   // 充电记录
+  "6": "check.png",    // 家桩自检
+  "7": "share.png",    // 家桩分享
+  "8": "auth.png",     // 身份验证
+  "9": "pnp.png",      // 即插即充
+  "17": "net.png"      // 联网服务
+};
 
 // ------------------------------------------------------------------ base64
 var B64C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -582,9 +595,10 @@ function funcList(dd, id, no) {
   var out = [], list = dd.equipFuncInfoList || [];
   for (var i = 0; i < list.length; i++) {
     var code = String(list[i].code), route = ROUTES[code] || "";
+    var ic = ICONS[code] ? ICON_BASE + ICONS[code] : "";
     out.push({
       code: code, desc: list[i].desc,
-      lightIconUrl: "", darkIconUrl: "",
+      lightIconUrl: ic, darkIconUrl: ic,
       jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
       callbackData: null, callbackValue: null, showRedDot: false
     });
@@ -592,7 +606,7 @@ function funcList(dd, id, no) {
   // 唯一新增项：银河账号登录（jumpUrl 指向登录页，不占新规则、不占新域名）
   out.push({
     code: "galaxy_login", desc: "银河账号登录",
-    lightIconUrl: ICON, darkIconUrl: ICON,
+    lightIconUrl: ICON_BASE + "login.png", darkIconUrl: ICON_BASE + "login.png",
     jumpUrl: LOGIN,
     callbackData: null, callbackValue: null, showRedDot: false
   });
@@ -603,6 +617,9 @@ function item(code, desc) {
            callbackData: null, callbackValue: null, showRedDot: false };
 }
 function shapeConfig(dd, id, no) {
+  var st = loadState(), owner = dd.equipOwnerInfo || {};
+  var face = zkAv(sq(owner.avatarUrl || dd.userAvatar || dd.avatarUrl || ""));
+  var oName = owner.userName || st.zkName || "";
   var about = [
     item("name", "设备名称：" + (dd.equipmentName || "-")),
     item("id", "设备编号：" + (dd.equipmentId || "-")),
@@ -618,6 +635,15 @@ function shapeConfig(dd, id, no) {
       equipmentName: dd.equipmentName || "",
       equipmentId: dd.equipmentId || id,
       providerNo: dd.providerNo || no,
+      // 配置中心顶部的机主头像：极氪后端 403 拿不到，这里补齐（多个别名，省得 H5 认别的名字）
+      userAvatar: face, avatarUrl: face, avatar: face,
+      userName: oName, userNickName: oName,
+      equipOwnerInfo: {
+        userId: owner.userId || st.zkId || st.userId || "",
+        userName: oName, nickName: oName,
+        avatarUrl: face, userAvatar: face,
+        bindTime: owner.bindTime || dd.bindTime || ""
+      },
       equipmentFuncConfig: { itemModelList: funcList(dd, id, no) },
       equipmentAboutConfig: { itemModelList: about }
     }
