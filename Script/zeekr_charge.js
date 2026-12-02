@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.9 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.10 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -845,7 +845,8 @@ function respond(obj, origin, acrh) {
 function proxy(host, method, path, body, origin, acrh) {
   var h = signFor(host, method, path, body);
   var o = { url: "https://" + host + path, headers: h, timeout: 15000 };
-  if (body) o.body = body;
+  if (method === "POST") o.body = body || "";   // 必须带，哪怕空串，否则少了 Content-Length 语义
+  else if (body) o.body = body;
   var fn = method === "POST" ? $httpClient.post : $httpClient.get;
   fn(o, function (e, r, data) {
     var headers = corsHeaders(origin, acrh);
@@ -904,8 +905,12 @@ function loginFlow(u, hasResp) {
     var path = parts.path.replace(/([?&])__lg=1&?/, function (m0, sep) { return sep === "?" ? "?" : "&"; });
     path = path.replace(/[?&]$/, "").replace("?&", "?");
     var body = "";
-    try { body = $request.body || ""; } catch (e) { body = ""; }
-    if (body && typeof body !== "string") body = "";
+    try { body = $request.body; } catch (e) { body = ""; }
+    if (body == null) body = "";
+    if (typeof body !== "string") {
+      // 有的版本给的是字节数组/Uint8Array
+      try { body = b64ToStr(body); } catch (e) { body = ""; }
+    }
     return proxy(parts.host, method, path, body, origin, acrh);
   }
 
