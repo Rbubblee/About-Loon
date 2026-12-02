@@ -611,15 +611,18 @@ function capture(txt) {
   var j = jget(txt);
   if (!j || !j.data) return;
   var s = loadState(), d = j.data, changed = false;
+  // userId 是 19 位数字，JSON 解析会掉精度；优先从原文里按字符串取
+  var mid = String(txt).match(/"id"\s*:\s*"?(\d{15,25})"?/);
+  if (mid) { s.userId = mid[1]; changed = true; }
   if (d.centerTokenDto) {
     if (d.centerTokenDto.token) { s.centerToken = d.centerTokenDto.token; changed = true; }
     if (d.centerTokenDto.refreshToken) { s.centerRefreshToken = d.centerTokenDto.refreshToken; changed = true; }
-    if (d.centerUserInfoDto && d.centerUserInfoDto.id) { s.userId = String(d.centerUserInfoDto.id); changed = true; }
+    if (!mid && d.centerUserInfoDto && d.centerUserInfoDto.id) { s.userId = String(d.centerUserInfoDto.id); changed = true; }
   }
   if (d.authToken) {
     s.rechargeToken = d.authToken;
     if (d.refreshToken) s.rechargeRefreshToken = d.refreshToken;
-    if (d.userId) s.userId = String(d.userId);
+    if (!mid && d.userId) s.userId = String(d.userId);
     s.exp = Date.now() + 1500 * 1000;
     s.sinceRefresh = Date.now();
     changed = true;
