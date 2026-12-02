@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.8 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.9 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -576,6 +576,21 @@ function remember(d) {
   }
 }
 
+// 我们自己造出来的响应，必须把上游的缓存头摘掉：否则 App 会发 If-None-Match 拿到 304，
+// 或者按 Cache-Control 直接用旧缓存——表现就是"改了数据但页面还是老的"。
+function noCacheHeaders(h) {
+  var out = {}, skip = {
+    etag: 1, "last-modified": 1, expires: 1, "cache-control": 1, pragma: 1,
+    "content-length": 1, "content-encoding": 1, age: 1
+  };
+  try {
+    for (var k in h) if (!skip[String(k).toLowerCase()]) out[k] = h[k];
+  } catch (e) {}
+  out["Cache-Control"] = "no-store, no-cache, must-revalidate";
+  out["Pragma"] = "no-cache";
+  return out;
+}
+
 // ------------------------------------------------------------------ 响应整形（只保留 4 处必要差异）
 function funcList(dd, id, no) {
   var ROUTES = {
@@ -987,7 +1002,8 @@ function main() {
     var html = "";
     try { html = $response.body || ""; } catch (e) { html = ""; }
     if (typeof html === "string" && html.indexOf("__lgLive") < 0 && html.indexOf("</body>") > 0) {
-      $done({ body: html.replace("</body>", "<script>" + LIVE_JS + "</script></body>") });
+      $done({ status: 200, body: html.replace("</body>", "<script>" + LIVE_JS + "</script></body>"),
+              headers: noCacheHeaders($response.headers) });
       return;
     }
     $done({});
@@ -1009,7 +1025,10 @@ function main() {
   } catch (e) {}
 
   // A1. 极氪后端对非极氪桩一律 403，这个接口自己合成（头像/昵称/机主身份）
-  if (method === "getEquipmentUserSimpleInfo") { $done({ body: userSimple() }); return; }
+  if (method === "getEquipmentUserSimpleInfo") {
+    $done({ status: 200, body: userSimple(), headers: noCacheHeaders(hasResp ? $response.headers : null) });
+    return;
+  }
 
   var m = MAP[method];
   if (!m) { $done({}); return; }
@@ -1031,7 +1050,8 @@ function main() {
       if (err) { $done({}); return; }
       finish(method, body.equipmentId, body.providerNo, txt, function (out) {
         if (out == null) { $done({}); return; }
-        $done({ body: out });
+        // 显式 200：上游可能是 304（App 带 If-None-Match），304 会让 App 直接吃旧缓存、丢掉我们的正文
+        $done({ status: 200, body: out, headers: noCacheHeaders(hasResp ? $response.headers : null) });
       });
     });
   });
