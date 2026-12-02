@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.4 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.5 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -25,7 +25,8 @@ var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
 var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
 // 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
-var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/icons/";
+// 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
+var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@c30a167/images/icons/";
 var ICONS = {
   "5": "record.png",   // 充电记录
   "6": "check.png",    // 家桩自检
@@ -613,6 +614,7 @@ function funcList(dd, id, no) {
     out.push({
       code: code, desc: seq[n].desc,
       lightIconUrl: iconOf(code, false), darkIconUrl: iconOf(code, true),
+      iconUrl: iconOf(code, false),
       jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
       callbackData: null, callbackValue: null, showRedDot: false
     });
