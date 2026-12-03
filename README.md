@@ -8,8 +8,6 @@
 | --- | --- |
 | 极氪 · 家充桩（银河） | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-charge-native.lpx` |
 | 极氪 · 去广告 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-no-ads.lpx` |
-| 美居 · 去广告 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/midea-no-ads.lpx` |
-| ChangeUA | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/change-ua.plugin` |
 | Emby 增强 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/emby-premiere.plugin` |
 
 需要 Loon 3.3.8 及以上。插件、脚本、重写、MitM 是四个独立开关，都要打开并信任证书。
@@ -48,27 +46,14 @@ MitM 主机名：`sea-home-prod.haohanpower.tech`、`c-h5-prod.haohanpower.tech`
 
 MitM 主机名：`api-gw-toc.zeekrlife.com`、`zkmall-apigw.halvie.com`。
 
-## 美居 · 去广告
+## Emby 增强
 
-只拦自营广告链路：开屏广告配置、CMS 广告位列表、广告曝光上报。
-
-原版插件会误伤功能，这里明确不拦：`jpush.cn` / `jiguang.cn`（告警推送与一键登录）、`alibaba.com`（OSS 图片上传）、
-`jd.com`（商城跳转）、`smartmidea.net` 主域名。
-
-⚠️ 美居存在证书绑定。启用后若美居整体断网，删除插件里 `[URL Rewrite]` 与 `[Rule]` 两段即可恢复，
-此时只剩域名规则。
-
-## 其他
-
-| 插件 | 说明 |
-| --- | --- |
-| ChangeUA | 知乎、百度（排除网盘与地图）替换为手机夸克 UA |
-| Emby 增强 | 脚本来自 `Tartarus2014/Script`，本仓库只做收录 |
+脚本来自 `Tartarus2014/Script`，本仓库只做收录。MitM 主机名：`mb3admin.com`。
 
 ## 结构
 
 ```
-Plugin/     插件（all-in-one.lpx 为合集）
+Plugin/     插件
 Script/     插件引用的脚本
 Login/      银河账号绑定页
 Notice/     功能说明页
