@@ -1,5 +1,5 @@
 #!name=充电桩-银河数据（原生通道）
-#!desc=v15.16 极氪家充桩接银河数据的最小实现：一个脚本、五条规则、五个域名，不依赖电脑或任何中间服务。做法是把极氪原生请求的"方法名"直接映射到银河网关（getMyEquipments/getMyEquipmentDetail/getChargeStatus/startCharge… 全部同名），参数沿用极氪自己的，只有 4 个接口因命名不同做最小整形。头像统一用极氪自己的（取自 App 的 JWT），机主卡片、详情、分享列表不再空白。没登录或登录失效时，打开家充桩会自动跳登录页；换账号走 家充桩 → 配置中心 → 最后一行「银河账号」。首页「开始充电」下面那三项和配置中心「桩功能」是同一份数据（充电记录/家桩自检/设备升级），都可点、都有原生风格线稿图标；设备升级跳到版本页（读银河 getEquipmentVersions，显示当前固件与是否有新版本），家桩自检仍是蓝牙能力说明页。配置中心的「关于充电桩」也配了图标。实时状态靠页面里 15 秒心跳：状态真变了才让页面自己重拉。
+#!desc=v15.17 极氪家充桩接银河数据的最小实现：一个脚本、五条规则、五个域名，不依赖电脑或任何中间服务。做法是把极氪原生请求的"方法名"直接映射到银河网关（getMyEquipments/getMyEquipmentDetail/getChargeStatus/startCharge… 全部同名），参数沿用极氪自己的，只有 4 个接口因命名不同做最小整形。头像统一用极氪自己的（取自 App 的 JWT），机主卡片、详情、分享列表不再空白。没登录或登录失效时，打开家充桩会自动跳登录页；换账号走 家充桩 → 配置中心 → 最后一行「银河账号」。首页「开始充电」下面那三项和配置中心「桩功能」是同一份数据（充电记录/家桩自检/设备升级），都可点、都有原生风格线稿图标；设备升级跳到版本页（读银河 getEquipmentVersions，显示当前固件与是否有新版本），家桩自检仍是蓝牙能力说明页。配置中心的「关于充电桩」也配了图标。实时状态靠页面里 15 秒心跳：状态真变了才让页面自己重拉。
 #!icon=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png
 #!homepage=https://rbubblee.github.io/About-Loon/Login/
 #!system=iOS,iPadOS
@@ -9,11 +9,11 @@
 #!tag=充电桩,家充桩,极氪,吉利银河,Zeekr
 
 [Script]
-http-request ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@630b558/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.login
-http-response ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@630b558/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.session
-http-response ^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@630b558/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.gate
-http-response ^https?:\/\/sea-home-prod\.haohanpower\.tech\/app\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@630b558/Script/zeekr_charge.js, requires-body=true, timeout=15, tag=zeekr.charge
-cron "30 4 * * *" script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@630b558/Script/zeekr_charge.js, timeout=120, tag=galaxy.keepalive
+http-request ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.login
+http-response ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.session
+http-response ^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\/.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.gate
+http-response ^https?:\/\/sea-home-prod\.haohanpower\.tech\/app\/.*$ script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_charge.js, requires-body=true, timeout=15, tag=zeekr.charge
+cron "30 4 * * *" script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/zeekr_charge.js, timeout=120, tag=galaxy.keepalive
 
 [MitM]
 hostname = sea-home-prod.haohanpower.tech, c-h5-prod.haohanpower.tech, galaxy-user-api.geely.com, api-recharge.geely.com, captcha4.geely.com

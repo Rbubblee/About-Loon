@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.16 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.17 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -30,8 +30,8 @@ var UPGRADE = "https://rbubblee.github.io/About-Loon/Upgrade/";
 var FUNC_TIP = "前3功能将展示在主页";
 // 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
-// 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
-var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@ba8d2ba/images/icons/";
+// 基址走 @main（换图标时请换文件名，jsdelivr 对同名文件有长缓存）
+var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/icons/";
 // 注意：极氪 App 取图时会把末尾的 ".png" 剥掉（抓包实测：给 record.png，它请求 .../icons/record），
 // 所以仓库里同时放了不带扩展名的同名文件，这里也只写不带扩展名的名字。
 var ICONS = {
@@ -311,6 +311,13 @@ function userSimple() {
       userId: s.zkId || s.userId || "",
       userName: name, nickname: name, nickName: name,
       avatar: face, avatarUrl: face, userAvatar: face,
+      // 分享管理页把这份 data 直接当 equipmentInfo 渲染头部：
+      // 「桩主 + 头像 + 设备名 + 4G在线 | 交流 | 桩码: xxx」，缺一个字段那一行就是空的
+      equipmentId: s.lastEquipmentId || "",
+      equipmentName: s.lastEquipmentName || "我的充电桩",
+      providerNo: s.lastProviderNo || "",
+      connectorTypeDesc: s.lastConnTypeDesc || "交流",
+      connectorStatus: s.lastConnStatus == null ? 1 : s.lastConnStatus,
       isOwner: 1, isAuth: 1,
       bindTime: s.bindTime || ""
     }
@@ -590,11 +597,20 @@ function remember(d) {
   var s = loadState();
   if (!d) return;
   var item = d.resultList ? (d.resultList[0] || {}) : d;
+  var ch = false;
   if (item.equipmentId) {
     s.lastEquipmentId = item.equipmentId;
     s.lastProviderNo = item.providerNo || s.lastProviderNo;
-    saveState();
+    ch = true;
   }
+  // 设备名/枪型/在线状态：分享页顶部那张卡要显示「4G在线 | 交流 | 桩码: …」，
+  // 它读的是 getEquipmentUserSimpleInfo，我们把详情里的这几个字段顺手存下来复用。
+  if (item.equipmentName && item.equipmentName !== s.lastEquipmentName) { s.lastEquipmentName = item.equipmentName; ch = true; }
+  if (item.connectorTypeDesc && item.connectorTypeDesc !== s.lastConnTypeDesc) { s.lastConnTypeDesc = item.connectorTypeDesc; ch = true; }
+  var cs = item.connectorStatus;
+  if (cs == null && item.equipStatusInfo) cs = item.equipStatusInfo.status;
+  if (cs != null && cs !== s.lastConnStatus) { s.lastConnStatus = cs; ch = true; }
+  if (ch) saveState();
 }
 
 // 我们自己造出来的响应，必须把上游的缓存头摘掉：否则 App 会发 If-None-Match 拿到 304，
@@ -740,8 +756,18 @@ function shapeShares(d) {
     var x = src[i], av = sq(x.avatarUrl || x.userAvatar || "");
     var self = String(x.userId || "") === String(st.userId || "");
     if (self) av = zkAv(av);
-    list.push({ userId: x.userId, userName: x.userName || x.shareUserName,
-                avatarUrl: av, userAvatar: av, shareTime: x.shareTime, isAuth: x.isAuth });
+    var nm = x.userName || x.shareUserName || x.nickName || "";
+    var uid = x.userId || x.sharedUserId || "";
+    list.push({
+      // 家桩分享页读的是 sharedUser* 与 authStatus（见 H5 share-equipment 组件），
+      // 只给 userId/userName 会渲染成空白行
+      sharedUserId: uid, sharedUserNickName: nm, sharedUserAvatar: av,
+      sharedUserPhone: x.mobile || x.phone || x.sharedUserPhone || "",
+      authStatus: x.isAuth != null ? x.isAuth : (x.authStatus != null ? x.authStatus : 0),
+      // 兼容别名
+      userId: uid, userName: nm,
+      avatarUrl: av, userAvatar: av, shareTime: x.shareTime, isAuth: x.isAuth
+    });
   }
   return { code: "0", message: "SUCCESS", data: { shareInfoList: list } };
 }
