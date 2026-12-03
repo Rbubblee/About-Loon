@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.14 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.15 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -23,7 +23,11 @@ var H5BASE = "https://c-h5-prod.haohanpower.tech/wallbox-sdk/zeekr";
 // 家充桩「功能」列表里追加的一行「银河账号登录」，点开就是它
 var LOGIN = "https://rbubblee.github.io/About-Loon/Login/";
 var NOTICE = "https://rbubblee.github.io/About-Loon/Notice/";
-var FUNC_TIP = "点击\u201c管理\u201d长按拖动排序，前3功能将展示在主页";
+var UPGRADE = "https://rbubblee.github.io/About-Loon/Upgrade/";
+// 配置中心的「管理」按钮会调极氪的排序接口，那个接口对非极氪桩一律 403（点了只弹"无权限"），
+// 而我们的列表每次都是从银河现取、顺序由 ORDER 决定，存了也留不住 —— 所以不给管理按钮，
+// 只留一句和原生一致的说明。
+var FUNC_TIP = "前3功能将展示在主页";
 // 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
 // 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
@@ -39,6 +43,16 @@ var ICONS = {
   "17": "net",     // 联网服务
   "7": "share"     // 家桩分享
 };
+// 关于充电桩那一段也要图标：code 都是原生不认识的名字，直接走 URL
+var ABOUT_ICONS = {
+  name: "device", id: "sno", provider: "provider",
+  warranty: "warranty", phone: "phone", help: "help"
+};
+function aboutIcon(code, dark) {
+  var n = ABOUT_ICONS[code];
+  if (!n) return "";
+  return ICON_BASE + n + (dark ? "-dark" : "") + ".png.png";
+}
 function iconOf(code, dark) {
   var n = ICONS[code];
   if (!n) return "";
@@ -610,9 +624,11 @@ function funcList(dd, id, no) {
   };
   // 极氪桩靠蓝牙/OTA 才能用的四项。银河桩没有对应协议，页面本身跳不过去（jumpUrl 为空），
   // 点了会像"死按钮"。改成跳一张说明页：能点、能看懂为什么不能点。
+  // 设备升级有真接口（银河 getEquipmentVersions，早期版本就是用它渲染的），
+  // 跳自己的升级页：页面上显示当前固件版本、有没有新版本、OTA 进度。
   var BY_BLE = {
     "0": NOTICE + "?k=charge",
-    "4": NOTICE + "?k=ota",
+    "4": UPGRADE,
     "6": NOTICE + "?k=check",
     "8": NOTICE + "?k=auth"
   };
@@ -639,24 +655,31 @@ function funcList(dd, id, no) {
       // （Loon 请求记录里 images/icons 一条都没有）。换名后它退化成和「银河账号登录」一样的
       // 未知项处理，才会去读我们给的图；跳转本来就靠 jumpUrl，不受影响。
       code: "lg_" + code, desc: seq[n].desc,
+      // enable：EquipFuncInfoModel 里决定"能不能点"的就是这个字段，缺了会渲染成禁用态
+      enable: 1,
+      icon: iconOf(code, false), iconUrl: iconOf(code, false),
       lightIconUrl: iconOf(code, false), darkIconUrl: iconOf(code, true),
-      iconUrl: iconOf(code, false),
+      replacedUrl: "",
       jumpUrl: route ? H5BASE + route + qs : (BY_BLE[code] || ""),
       callbackData: null, callbackValue: null, showRedDot: false
     });
   }
   // 唯一新增项：银河账号登录（jumpUrl 指向登录页，不占新规则、不占新域名）
   out.push({
-    code: "galaxy_login", desc: "银河账号登录",
+    code: "galaxy_login", desc: "银河账号", enable: 1,
+    icon: ICON_BASE + "login.png.png", iconUrl: ICON_BASE + "login.png.png",
     lightIconUrl: ICON_BASE + "login.png.png", darkIconUrl: ICON_BASE + "login-dark.png.png",
-    jumpUrl: LOGIN,
+    replacedUrl: "", jumpUrl: LOGIN,
     callbackData: null, callbackValue: null, showRedDot: false
   });
   return out;
 }
 function item(code, desc) {
-  return { code: code, desc: desc, lightIconUrl: "", darkIconUrl: "", jumpUrl: "",
-           callbackData: null, callbackValue: null, showRedDot: false };
+  var ic = aboutIcon(code, false);
+  return { code: code, desc: desc, enable: 1,
+           icon: ic, iconUrl: ic,
+           lightIconUrl: ic, darkIconUrl: aboutIcon(code, true), replacedUrl: "",
+           jumpUrl: "", callbackData: null, callbackValue: null, showRedDot: false };
 }
 function shapeConfig(dd, id, no) {
   var st = loadState(), owner = dd.equipOwnerInfo || {};
@@ -695,7 +718,7 @@ function shapeConfig(dd, id, no) {
       equipmentFuncConfig: {
         title: "桩功能", name: "桩功能",
         subTitle: FUNC_TIP, subDesc: FUNC_TIP, desc: FUNC_TIP,
-        manageText: "管理", manage: "管理", showManage: 1,
+        manageText: "", manage: "", showManage: 0,
         itemModelList: funcList(dd, id, no)
       },
       equipmentAboutConfig: {
@@ -780,6 +803,10 @@ function finish(method, id, no, txt, cb) {
       d.userAvatar = face;
       d.avatarUrl = face;
     }
+    // 首页「开始充电」下面那三个按钮取的就是这份 equipFuncInfoList 的前 3 项，
+    // 和配置中心那份是两条独立的数据。不整形就会是银河的原顺序（设备充电/蓝牙连接/充电记录）、
+    // 没有图标、也没有 jumpUrl —— 看起来就是"点不动又没图标"。
+    d.equipFuncInfoList = funcList(d, d.equipmentId || id, d.providerNo || no);
     return cb(JSON.stringify(j));
   }
   cb(txt);
@@ -905,6 +932,7 @@ function loginFlow(u, hasResp) {
 
   if (/\/__bootstrap(\?|$)/.test(u)) return bootstrap(origin, acrh);
   if (/\/__live(\?|$)/.test(u)) return live(origin, acrh);
+  if (/\/__versions(\?|$)/.test(u)) return versions(origin, acrh);
 
   if (method === "OPTIONS") {
     return $done({ response: { status: 204, headers: corsHeaders(origin, acrh), body: "" } });
@@ -965,6 +993,42 @@ var LIVE_JS = ''
 + 'setInterval(tick,15000);'
 + 'setTimeout(tick,3000);'
 + '}catch(e){}})();';
+
+// /__versions：升级页的数据口。银河有真接口 getEquipmentVersions（早期版本就是拿它渲染升级页的），
+// 这里代签名取一次，把字段揉成页面能直接用的形状。
+function versions(origin, acrh) {
+  var s = loadState();
+  var eid = s.lastEquipmentId, pno = s.lastProviderNo || "";
+  if (!eid) return respond({ ok: false, msg: "no-equipment" }, origin, acrh);
+  gep("/gep/v1/home/charge/getEquipmentVersions",
+    { sourceTypeKey: STK, userId: s.userId, equipmentId: eid, providerNo: pno },
+    function (e, r, t) {
+      if (e) return respond({ ok: false, msg: "network", detail: String(e) }, origin, acrh);
+      var j = jget(t) || {}, d = j.data || {};
+      var cur = d.currentVersion || d.version || d.softwareVersion || "";
+      var arr = d.versionList || d.versionInfoList || d.resultList || d.list || [];
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        var x = arr[i] || {};
+        out.push({
+          version: x.version || x.versionName || x.versionNo || "",
+          time: x.releaseTime || x.createTime || x.updateTime || "",
+          desc: x.description || x.releaseNote || x.desc || "",
+          latest: !!(x.isLatest || x.latest)
+        });
+      }
+      respond({
+        ok: String(j.code) === "0" || !!cur,
+        code: String(j.code == null ? "" : j.code), message: j.message || "",
+        equipmentId: eid, current: cur,
+        newVersion: d.newVersion || d.latestVersion || "",
+        needOta: !!(d.isNeedOta || d.needOta),
+        isOta: d.isOta == null ? null : d.isOta,
+        percent: d.unionPercent == null ? (d.percent == null ? null : d.percent) : d.unionPercent,
+        list: out, data: d, ts: Date.now()
+      }, origin, acrh);
+    });
+}
 
 // /__live：给页面的心跳口，返回一个只够判断"变没变"的指纹
 function live(origin, acrh) {

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>充电桩 · 设备升级</title>
+<style>
+  :root{--bg:#0b0d12;--card:#14181f;--line:#242b36;--fg:#e8edf5;--dim:#8f9bad;--gold:#f5c24b;--ok:#3ddc97;--warn:#ffb26b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:18px 16px 40px;color:var(--fg);
+    background:radial-gradient(120% 80% at 50% 0%,#182031 0%,#0b0d12 60%);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;min-height:100vh}
+  .wrap{max-width:520px;margin:0 auto}
+  .hero{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+  .hero img{width:56px;height:56px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .hero h1{font-size:18px;margin:0;font-weight:650}
+  .hero p{margin:2px 0 0;font-size:12.5px;color:var(--dim)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .tag{display:inline-block;font-size:11.5px;color:#2a1d00;background:linear-gradient(180deg,#f7d478,#e6ac2d);
+    border-radius:999px;padding:2px 9px;font-weight:600;margin-bottom:10px}
+  h2{font-size:15px;margin:0 0 10px;font-weight:620}
+  .ver{font-size:26px;font-weight:650;letter-spacing:.4px;margin:2px 0 4px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .row:first-of-type{border-top:0}
+  .row .k{color:var(--dim)}
+  .row .v{text-align:right;word-break:break-all}
+  .dim{color:var(--dim);font-size:13px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)}
+  .item{padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .item:first-child{border-top:0}
+  .item .t{display:flex;justify-content:space-between;gap:10px}
+  .item .d{color:var(--dim);font-size:12.5px;margin-top:2px;white-space:pre-wrap}
+  button{width:100%;padding:13px;border-radius:12px;border:0;font-size:15px;font-weight:600;
+    background:linear-gradient(180deg,#f7d478,#e6ac2d);color:#2a1d00}
+  button:disabled{opacity:.5}
+  #log{margin:12px 0 0;padding:11px;border-radius:12px;background:#0c1015;border:1px solid var(--line);
+    font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);
+    white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;display:none}
+  #log.on{display:block}
+  details{margin-top:12px;font-size:12.5px;color:var(--dim)}
+  summary{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png" alt="">
+    <div>
+      <h1>设备升级</h1>
+      <p>版本信息来自银河网关，由本机插件代签名读取</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="tag" id="tag">读取中</span>
+    <h2>当前固件</h2>
+    <div class="ver" id="cur">—</div>
+    <div class="dim" id="state">正在向充电桩查询…</div>
+  </div>
+
+  <div class="card" id="metaCard" style="display:none">
+    <h2>版本详情</h2>
+    <div id="meta"></div>
+  </div>
+
+  <div class="card" id="listCard" style="display:none">
+    <h2>版本记录</h2>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h2>关于升级</h2>
+    <p class="dim" id="note">—</p>
+    <button id="btnReload" style="margin-top:6px">重新读取</button>
+    <details>
+      <summary>点了没反应 / 提示网络异常</summary>
+      <div style="margin-top:8px">
+        本页要经过 Loon 里「充电桩-银河数据（原生通道）」插件才能取到数据。<br>
+        1. 插件要处于启用状态，MITM 里要有 <code>galaxy-user-api.geely.com</code>。<br>
+        2. 先在家充桩页面正常打开一次，插件才知道是哪台桩。<br>
+        3. 还不行就关掉 Loon 的「HTTPS 解密」再打开，重新进一次本页。
+      </div>
+    </details>
+  </div>
+
+  <pre id="log"></pre>
+</div>
+
+<script>
+(function () {
+  var API = "https://galaxy-user-api.geely.com/__versions";
+  var $ = function (id) { return document.getElementById(id); };
+  var logEl = $("log"), lines = [];
+  function log(s) {
+    lines.push(s);
+    logEl.textContent = lines.slice(-12).join("\n");
+    logEl.className = "on";
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function render(j) {
+    if (!j || !j.ok) {
+      $("tag").textContent = "读取失败";
+      $("cur").textContent = "—";
+      $("state").innerHTML = '<span class="warn">' +
+        esc((j && (j.msg === "no-equipment" ? "插件还不知道是哪台桩，先回家充桩页面刷新一次" : (j.detail || j.message || j.msg || "未知错误"))) ) +
+        "</span>";
+      $("note").textContent = "读不到版本不代表桩有问题：这条链路要先经过插件。";
+      return;
+    }
+    $("tag").textContent = "已连接";
+    $("cur").textContent = j.current || "未知";
+    var st = [];
+    if (j.newVersion && j.newVersion !== j.current) st.push('<span class="warn">有新版本 ' + esc(j.newVersion) + "</span>");
+    else if (j.needOta) st.push('<span class="warn">检测到待升级</span>');
+    else st.push('<span class="ok">已是最新</span>');
+    if (j.percent != null && j.percent !== "" && Number(j.percent) > 0 && Number(j.percent) < 100) {
+      st.push("升级中 " + esc(j.percent) + "%");
+    }
+    $("state").innerHTML = st.join(" · ");
+
+    var meta = [];
+    if (j.isOta != null) meta.push(["桩侧 OTA 能力", Number(j.isOta) ? "支持" : "不支持"]);
+    if (j.needOta) meta.push(["待升级", "是"]);
+    if (j.newVersion) meta.push(["可升级到", j.newVersion]);
+    if (j.equipmentId) meta.push(["桩编号", j.equipmentId]);
+
+    var extra = j.data || {};
+    var skip = { currentVersion: 1, version: 1, softwareVersion: 1, versionList: 1, versionInfoList: 1, resultList: 1, list: 1 };
+    Object.keys(extra).forEach(function (k) {
+      if (skip[k]) return;
+      var v = extra[k];
+      if (v == null || v === "" || typeof v === "object") return;
+      meta.push([k, String(v)]);
+    });
+
+    if (meta.length) {
+      $("meta").innerHTML = meta.map(function (r) {
+        return '<div class="row"><span class="k">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + "</span></div>";
+      }).join("");
+      $("metaCard").style.display = "";
+    }
+
+    if (j.list && j.list.length) {
+      $("list").innerHTML = j.list.map(function (x) {
+        var t = '<div class="t"><span>' + esc(x.version || "—") + "</span><span class=\"dim\">" +
+          esc(x.time || "") + (x.latest ? ' · <span class="ok">最新</span>' : "") + "</span></div>";
+        return '<div class="item">' + t + (x.desc ? '<div class="d">' + esc(x.desc) + "</div>" : "") + "</div>";
+      }).join("");
+      $("listCard").style.display = "";
+    }
+
+    $("note").textContent = Number(j.isOta)
+      ? "银河桩的升级由云端推送，App 侧只做展示；有可用版本时通常下车后自动进行，不需要手动点。"
+      : "这台桩没有开放 App 侧的手动升级（桩侧 isOta=0）：固件由厂商云端统一推送，页面只负责把版本显示出来。";
+  }
+
+  function load() {
+    var btn = $("btnReload");
+    btn.disabled = true;
+    $("tag").textContent = "读取中";
+    var x = new XMLHttpRequest();
+    x.open("GET", API + "?t=" + Date.now(), true);
+    x.timeout = 15000;
+    x.onload = function () {
+      btn.disabled = false;
+      var j = null;
+      try { j = JSON.parse(x.responseText); } catch (e) { log("返回不是 JSON：" + String(x.responseText).slice(0, 160)); }
+      if (!j) {
+        $("state").innerHTML = '<span class="warn">插件没有返回数据（多半是没启用）</span>';
+        $("tag").textContent = "读取失败";
+        return;
+      }
+      log("code=" + (j.code || "-") + " current=" + (j.current || "-"));
+      render(j);
+    };
+    x.onerror = function () {
+      btn.disabled = false;
+      $("tag").textContent = "读取失败";
+      $("state").innerHTML = '<span class="warn">网络不通：确认 Loon 插件已启用且 MITM 包含 galaxy-user-api.geely.com</span>';
+      log("XHR error");
+    };
+    x.ontimeout = function () {
+      btn.disabled = false;
+      $("state").innerHTML = '<span class="warn">超时了，稍后再试</span>';
+      log("timeout");
+    };
+    x.send();
+  }
+
+  $("btnReload").addEventListener("click", load);
+  load();
+})();
+</script>
+</body>
+</html>
