@@ -1,14 +1,14 @@
-#!name=ZEEKR NOAD
-#!desc=极氪 App 去广告 v15。四类营销位可独立开关：①「我的」页顶部推广横幅（按 orderNo=1 槽位删除，不认文案，运营换任何创意都照样没有）②社区/首页右侧营销浮窗（请求级合成 isShow=0，请求不发上游）③极氪商城进站弹窗（needPop 置 false）④「我的」页头像下方推广文案（recommendText 清空）。全部依据响应结构匹配，不依赖任何关键词；功能位、社区内容、卡包、订单、积分等一律不动。
-#!icon=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/images/zeekr_noad.png
+#!name=极氪 · 去广告
+#!desc=移除极氪 App 的四类营销位，可分别开关：①「我的」页顶部推广横幅（按 orderNo 槽位删除，不认文案）②社区/首页右侧营销浮窗 ③极氪商城进站弹窗 ④「我的」页头像下方推荐语。全部按响应结构匹配，运营换文案、换落地页都照样没有；功能位、社区内容、卡包、订单、积分不动。
+#!icon=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/zeekr_noad.png
 #!openUrl=https://apps.apple.com/app/id1572626106
+#!tag=去广告,极氪,Zeekr
+#!author=Rbubblee
 #!homepage=https://github.com/Rbubblee/About-Loon
 #!system=iOS,iPadOS
 #!system_version=15
 #!loon_version=3.3.8(932)
-#!author=Rbubblee
-#!tag=去广告,极氪,Zeekr
-#!date=2026-12-02
+#!date=2026-12-03
 
 [Argument]
 banner = switch,true,tag=推广横幅,desc=「我的」页顶部广告横幅，按 orderNo=1 槽位删除
