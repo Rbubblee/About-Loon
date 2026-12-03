@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
-<g fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+<g fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"
+   transform="translate(120 120) scale(1.58) translate(-120 -120)">
 <rect x="84" y="56" width="72" height="126" rx="18"/><path d="M104 88 H136"/><path d="M120 152 v18 a14 14 0 0 1-14 14 H84"/>
 </g></svg>

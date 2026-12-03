@@ -4,76 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>充电桩 · 银河账号绑定</title>
+<title>绑定银河账号</title>
 <style>
-  :root{--bg:#0b0d12;--card:#14181f;--line:#242b36;--fg:#e8edf5;--dim:#8f9bad;--gold:#f5c24b;--red:#ff6b6b;--ok:#3ddc97}
+  :root{--ink:#15171c;--sub:#8b909a;--line:#eef0f3;--fill:#f6f7f9;--brand:#16181d;--ok:#129c6b;--warn:#c8821a}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;padding:18px 16px 40px;color:var(--fg);
-    background:radial-gradient(120% 80% at 50% 0%,#182031 0%,#0b0d12 60%);
-    font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;min-height:100vh}
-  .wrap{max-width:520px;margin:0 auto}
-  .hero{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
-  .hero img{width:56px;height:56px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-  .hero h1{font-size:18px;margin:0;font-weight:650}
-  .hero p{margin:2px 0 0;font-size:12.5px;color:var(--dim)}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-  label{display:block;font-size:12.5px;color:var(--dim);margin:10px 0 6px}
-  input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
-    background:#0f1319;color:var(--fg);font-size:16px;outline:none}
-  input:focus{border-color:#3a4a63;box-shadow:0 0 0 3px rgba(90,130,190,.15)}
-  button{width:100%;padding:13px 14px;border-radius:12px;border:0;font-size:15px;font-weight:600;
-    background:linear-gradient(180deg,#f7d478,#e6ac2d);color:#2a1d00;margin-top:12px}
+  html,body{background:#fff}
+  body{margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:4px 22px 48px}
+  .head{padding:26px 0 22px}
+  .head h1{font-size:23px;line-height:1.35;margin:0;font-weight:600;letter-spacing:-.2px}
+  .head p{margin:10px 0 0;color:var(--sub);font-size:13.5px}
+  label{display:block;font-size:12.5px;color:var(--sub);margin:0 0 8px;letter-spacing:.3px}
+  input{width:100%;padding:15px;border-radius:14px;border:1px solid var(--line);background:var(--fill);
+    color:var(--ink);font-size:16px;outline:none}
+  input:focus{border-color:#c9ccd3;background:#fff}
+  button{width:100%;padding:15px;border-radius:14px;border:0;font-size:16px;font-weight:600;
+    background:var(--brand);color:#fff}
   button:disabled{opacity:.45}
-  #gtCap{margin-top:12px}
-  #log{margin:14px 0 0;padding:12px;border-radius:12px;background:#0c1015;border:1px solid var(--line);
-    font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);
-    white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;display:none}
+  .field{margin:0 0 16px}
+  .hint{color:var(--sub);font-size:12.5px;margin:16px 0 0;min-height:20px}
+  .hint.err{color:var(--warn)}
+  .hint.ok{color:var(--ok)}
+  #gtCap{margin:12px 0 0}
+  #gtCap:empty{display:none}
+  .foot{color:var(--sub);font-size:12px;line-height:1.7;margin:28px 0 0;
+    padding-top:18px;border-top:1px solid var(--line)}
+  #log{margin:16px 0 0;padding:12px;border-radius:12px;background:var(--fill);
+    font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--sub);
+    white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto;display:none}
   #log.on{display:block}
-  .hint{font-size:12px;color:var(--dim);margin-top:10px}
-  .err{color:var(--red)} .ok{color:var(--ok)}
-  details{margin-top:12px;font-size:12.5px;color:var(--dim)}
-  summary{cursor:pointer}
-  code{background:#0c1015;border:1px solid var(--line);border-radius:6px;padding:1px 5px;word-break:break-all}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hero">
-    <img src="https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png" alt="">
-    <div>
-      <h1>银河账号 → 极氪家充桩</h1>
-      <p>登录在本机完成，凭据只写进本机 Loon，仓库里没有任何账号数据</p>
-    </div>
+  <div class="head">
+    <h1>绑定银河账号</h1>
+    <p>绑定后，在极氪 App 的家充桩页面即可查看这台充电桩</p>
   </div>
 
-  <div class="card">
+  <div class="field">
     <label>手机号</label>
-    <input id="mobile" inputmode="numeric" autocomplete="tel" placeholder="银河账号手机号">
-
-    <button id="btnCode">发送验证码</button>
-    <div id="gtCap"></div>
-
-    <label>短信验证码</label>
-    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="短信里的数字">
-    <button id="btnLogin" disabled>完成绑定</button>
-
-    <div class="hint" id="hint">点「发送验证码」→ 拖滑块 → 收短信 → 填码 → 完成绑定。</div>
-    <pre id="log"></pre>
-
-    <details>
-      <summary>怎么进来的 / 失败怎么办</summary>
-      <div style="margin-top:8px">
-        正常是自动跳进来的：插件发现本机没有可用凭据时，打开家充桩会直接把你送到这一页。<br>
-        手动入口：极氪 App → 爱车 → 家充桩 → 设备功能，最后一行「银河账号登录」。<br>
-        1. Loon 里要装好并启用「充电桩-银河数据（原生通道）」插件，MITM 里要有
-        <code>c-h5-prod.haohanpower.tech</code>、<code>sea-home-prod.haohanpower.tech</code>、
-        <code>galaxy-user-api.geely.com</code>、<code>api-recharge.geely.com</code>、<code>captcha4.geely.com</code>。<br>
-        2. 页面提示「网络不通」→ 基本就是插件没生效（本页要靠插件签名与放行跨域）。<br>
-        3. 滑块不出来 → 刷新本页；还不行就切到蜂窝网络再试。<br>
-        4. 已装过旧版本 → 先升级插件再打开本页。
-      </div>
-    </details>
+    <input id="mobile" inputmode="numeric" autocomplete="tel" placeholder="请输入银河账号手机号">
   </div>
+
+  <button id="btnCode">获取验证码</button>
+  <div id="gtCap"></div>
+
+  <div class="field" style="margin-top:22px">
+    <label>验证码</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="请输入短信验证码">
+  </div>
+
+  <button id="btnLogin" disabled>完成绑定</button>
+  <p class="hint" id="hint">绑定过程在本机完成，账号信息不会上传。</p>
+
+  <p class="foot">需要更换账号时，可在「家充桩 → 配置中心 → 银河账号」重新登录。</p>
+
+  <pre id="log"></pre>
 </div>
 
 <script src="https://captcha4.geely.com/www/gt4.js"></script>
@@ -95,7 +83,7 @@ function hint(s, cls) {
   e.textContent = s;
 }
 
-// __lg=1 告诉插件：这条请求由插件负责签名
+// __lg=1 表示这条请求由本机代理完成签名
 function withMark(url) {
   return url + (url.indexOf("?") >= 0 ? "&" : "?") + "__lg=1";
 }
@@ -109,7 +97,7 @@ async function gw(base, path, method, body) {
   try {
     r = await fetch(withMark(base + path), opt);
   } catch (e) {
-    throw new Error("网络不通：请确认 Loon 插件已启用、MITM 已勾选相关域名");
+    throw new Error("网络连接失败，请稍后重试");
   }
   var txt = await r.text(), j = null;
   try { j = JSON.parse(txt); } catch (e) {}
@@ -120,20 +108,20 @@ document.getElementById("btnCode").onclick = async function () {
   var b = this;
   b.disabled = true;
   try {
-    log("① 取安全配置…");
+    log("① 获取安全配置");
     var cfg = await gw(GH, "/api/v1/security/config?type=GEE_TEST_V4", "GET");
     if (!cfg.json || cfg.json.code !== "success" || !cfg.json.data || !cfg.json.data.captchaId) {
       b.disabled = false;
       log("安全配置失败：" + cfg.text.slice(0, 160), "err");
-      hint("网关没返回 captchaId，多半是插件没生效。", "err");
+      hint("服务暂时不可用，请稍后重试。", "err");
       return;
     }
     CAPTCHA_ID = cfg.json.data.captchaId;
     log("② captchaId=" + CAPTCHA_ID.slice(0, 12) + "…");
     if (typeof window.initGeetest !== "function") {
       b.disabled = false;
-      log("滑块 SDK 未加载（typeof initGeetest=" + typeof window.initGeetest + "）", "err");
-      hint("滑块 SDK 没加载出来，刷新页面重试。", "err");
+      log("滑块组件未加载", "err");
+      hint("页面加载不完整，请刷新后重试。", "err");
       return;
     }
     window.initGeetest({
@@ -148,10 +136,10 @@ document.getElementById("btnCode").onclick = async function () {
       obj.onSuccess(function () {
         var v = obj.getValidate();
         if (!v) { log("滑块无结果", "err"); b.disabled = false; return; }
-        log("③ 滑块通过，校验中…");
+        log("③ 校验滑块");
         doValidate(v, b);
       });
-      obj.onError(function (e) { log("滑块异常：" + JSON.stringify(e).slice(0, 140), "err"); b.disabled = false; });
+      obj.onError(function (e) { log("滑块异常：" + JSON.stringify(e).slice(0, 140), "err"); b.disabled = false; hint("验证失败，请重试。", "err"); });
     });
   } catch (e) {
     b.disabled = false; log("异常：" + e.message, "err"); hint(e.message, "err");
@@ -165,20 +153,21 @@ async function doValidate(v, btn) {
       lotNumber: v.lot_number, captchaId: CAPTCHA_ID, clientType: "ios"
     }));
     if (!r.json || r.json.code !== "success" || !r.json.data || !r.json.data.pass) {
-      btn.disabled = false; log("滑块校验失败：" + r.text.slice(0, 160), "err"); return;
+      btn.disabled = false; log("滑块校验失败：" + r.text.slice(0, 160), "err"); hint("验证失败，请重试。", "err"); return;
     }
     var certifyId = r.json.data.certifyId;
-    log("④ 发送短信…");
+    log("④ 发送验证码");
     var mobile = document.getElementById("mobile").value.trim();
     var s = await gw(GH, "/api/v1/login/sendSms", "POST", JSON.stringify({ mobile: mobile, certifyId: certifyId }));
     if (!s.json || s.json.code !== "success") {
       btn.disabled = false;
-      log("发短信失败：" + (s.json ? s.json.message : s.text).slice(0, 160), "err");
+      log("发送失败：" + (s.json ? s.json.message : s.text).slice(0, 160), "err");
+      hint("验证码发送失败，请稍后重试。", "err");
       return;
     }
     document.getElementById("btnLogin").disabled = false;
-    log("⑤ 短信已发送，填码后点「完成绑定」", "ok");
-    hint("短信已发出，填入验证码。", "ok");
+    log("⑤ 验证码已发送", "ok");
+    hint("验证码已发送，请注意查收。", "ok");
   } catch (e) {
     btn.disabled = false; log("异常：" + e.message, "err"); hint(e.message, "err");
   }
@@ -190,38 +179,38 @@ document.getElementById("btnLogin").onclick = async function () {
   try {
     var mobile = document.getElementById("mobile").value.trim();
     var code = document.getElementById("code").value.trim();
-    if (!/^\d{4,8}$/.test(code)) { b.disabled = false; log("验证码格式不对", "err"); return; }
+    if (!/^\d{4,8}$/.test(code)) { b.disabled = false; log("验证码格式不对", "err"); hint("请输入短信中的验证码。", "err"); return; }
 
-    log("⑥ 登录…");
+    log("⑥ 登录");
     var r = await gw(GH, "/api/v1/login/mobileCodeLogin?mobile=" + encodeURIComponent(mobile) +
       "&verificationCode=" + encodeURIComponent(code), "POST");
     if (!r.json || r.json.code !== "success") {
-      b.disabled = false; log("登录失败：" + r.text.slice(0, 180), "err"); return;
+      b.disabled = false; log("登录失败：" + r.text.slice(0, 180), "err"); hint("验证码不正确或已失效。", "err"); return;
     }
     var d = r.json.data || {};
     var cu = d.centerUserInfoDto || {};
     log("登录成功 userId=" + (cu.id || "?"));
 
-    log("⑦ 换取设备网关 token…");
+    log("⑦ 获取设备权限");
     var r2 = await gw(GH, "/api/v1/oauth2/code?client_id=30000023&response_type=code&scope=snsapiUserinfo,snsapiMobile", "GET");
     var oc = r2.json && r2.json.data && r2.json.data.code;
-    if (!oc) { b.disabled = false; log("oauth2/code 失败：" + r2.text.slice(0, 160), "err"); return; }
+    if (!oc) { b.disabled = false; log("oauth2/code 失败：" + r2.text.slice(0, 160), "err"); hint("登录失败，请重试。", "err"); return; }
 
     var r3 = await gw(RH, "/gep/v2/common/getTokenByCode", "POST", JSON.stringify({ sourceTypeKey: "0010000", code: oc }));
     if (!r3.json || String(r3.json.code) !== "0") {
-      b.disabled = false; log("getTokenByCode 失败：" + r3.text.slice(0, 160), "err"); return;
+      b.disabled = false; log("getTokenByCode 失败：" + r3.text.slice(0, 160), "err"); hint("登录失败，请重试。", "err"); return;
     }
 
-    log("⑧ 确认设备并写入本机…");
+    log("⑧ 写入本机");
     var r4 = await gw(GH, "/__bootstrap", "GET");
     if (!r4.json || r4.json.ok !== true) {
       b.disabled = false;
       log("写入失败：" + r4.text.slice(0, 160), "err");
-      hint("登录成功但写入失败，检查插件是否为最新版。", "err");
+      hint("绑定未完成，请重试。", "err");
       return;
     }
     log("完成：已绑定 " + (r4.json.name || r4.json.equipmentId || "银河账号"), "ok");
-    hint("绑定完成，回极氪 App → 家充桩 就能看到你的桩了。", "ok");
+    hint("绑定完成，返回极氪 App 的家充桩即可查看。", "ok");
     document.getElementById("btnCode").disabled = true;
     this.textContent = "已完成";
   } catch (e) {

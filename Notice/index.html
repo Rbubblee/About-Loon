@@ -4,89 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>充电桩 · 功能说明</title>
+<title>功能说明</title>
 <style>
-  :root{--bg:#0b0d12;--card:#14181f;--line:#242b36;--fg:#e8edf5;--dim:#8f9bad;--gold:#f5c24b}
+  :root{--ink:#15171c;--sub:#8b909a;--line:#eef0f3;--fill:#f6f7f9;--brand:#16181d}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;padding:18px 16px 40px;color:var(--fg);
-    background:radial-gradient(120% 80% at 50% 0%,#182031 0%,#0b0d12 60%);
-    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;min-height:100vh}
-  .wrap{max-width:520px;margin:0 auto}
-  .hero{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
-  .hero img{width:56px;height:56px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-  .hero h1{font-size:18px;margin:0;font-weight:650}
-  .hero p{margin:2px 0 0;font-size:12.5px;color:var(--dim)}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-  .tag{display:inline-block;font-size:11.5px;color:#2a1d00;background:linear-gradient(180deg,#f7d478,#e6ac2d);
-    border-radius:999px;padding:2px 9px;font-weight:600;margin-bottom:10px}
-  h2{font-size:16px;margin:0 0 8px}
-  p{margin:0 0 10px}
-  .dim{color:var(--dim);font-size:13px}
-  ul{margin:6px 0 0 18px;padding:0;font-size:13.5px;color:var(--dim)}
-  li{margin:4px 0}
-  a.btn{display:block;text-align:center;margin-top:14px;padding:13px;border-radius:12px;text-decoration:none;
-    font-weight:600;color:#2a1d00;background:linear-gradient(180deg,#f7d478,#e6ac2d)}
+  html,body{background:#fff}
+  body{margin:0;color:var(--ink);-webkit-font-smoothing:antialiased;
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+  .wrap{max-width:540px;margin:0 auto;padding:4px 22px 48px}
+  .head{padding:26px 0 20px}
+  .head h1{font-size:23px;line-height:1.35;margin:0;font-weight:600;letter-spacing:-.2px}
+  .head p{margin:10px 0 0;color:var(--sub);font-size:13.5px}
+  .body{margin:0;font-size:15px;line-height:1.75}
+  .sec{padding:22px 0;border-top:1px solid var(--line)}
+  .sec h2{font-size:14px;font-weight:600;margin:0 0 12px}
+  .row{display:flex;gap:10px;padding:10px 0;font-size:14px;line-height:1.6}
+  .row:first-child{padding-top:0}
+  .row .i{flex:0 0 20px;height:20px;border-radius:6px;background:var(--fill);color:var(--sub);
+    font-size:11.5px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .muted{color:var(--sub);font-size:13px;margin:0}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hero">
-    <img src="https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png" alt="">
-    <div>
-      <h1>这个功能需要蓝牙直连</h1>
-      <p>银河的桩能读的都在云上，蓝牙那部分不在能拿到的范围里</p>
-    </div>
+  <div class="head">
+    <h1 id="title">功能说明</h1>
+    <p id="sub">—</p>
   </div>
-  <div class="card">
-    <span class="tag" id="tag">功能说明</span>
-    <h2 id="title">—</h2>
-    <p id="why">—</p>
-    <p class="dim" id="how">—</p>
-    <ul id="tips"></ul>
+
+  <p class="body" id="body">—</p>
+
+  <div class="sec">
+    <h2 id="waysTitle">可以这样操作</h2>
+    <div id="ways"></div>
   </div>
 </div>
 <script>
 var K = {
   charge: {
-    tag: "设备充电",
-    title: "充电要在首页里点，不在这个入口",
-    why: "极氪桩的「设备充电」是蓝牙一键充电：手机连上桩、发本地指令。银河桩的启停走的是云端接口，这个入口对应不到云端动作。",
-    how: "开始/停止充电请用这两个地方：",
-    tips: ["极氪 App 家充桩首页的「开始充电 / 停止充电」按钮（已接银河云端）", "桩体按键，或刷已绑定的充电卡"]
+    title: "设备充电",
+    sub: "充电启停在首页完成",
+    body: "这个入口用于蓝牙本地充电，充电启停统一由首页的按钮下发到云端。",
+    waysTitle: "可以这样操作",
+    ways: ["家充桩首页的「开始充电 / 停止充电」", "桩体按键，或刷已绑定的充电卡"]
   },
   check: {
-    tag: "家桩自检",
-    title: "自检要连上桩才能读",
-    why: "自检是蓝牙直连后读桩内的故障码和电压电流采样，属于本地诊断。银河桩的这份数据不开放云端接口，跨品牌拿不到。",
-    how: "想确认桩的状态，可以看：",
-    tips: ["家充桩首页的实时状态与历史充电记录（已接银河云端）", "吉利银河 App → 我的桩 → 设备自检（官方入口）"]
+    title: "家桩自检",
+    sub: "现场诊断需要蓝牙连接",
+    body: "自检会在手机与充电桩建立蓝牙连接后读取运行数据，用于现场排查。",
+    waysTitle: "查看桩的运行情况",
+    ways: ["家充桩首页的实时状态与充电记录", "吉利银河 App → 我的桩 → 设备自检"]
   },
   auth: {
-    tag: "身份验证",
-    title: "身份验证走蓝牙钥匙",
-    why: "身份验证是桩和手机之间的蓝牙鉴权（蓝牙钥匙/卡片授权），需要近场连接。银河这边对应的是「即插即充」的车辆授权，已经在另一个入口里接好了。",
-    how: "相关功能去这里：",
-    tips: ["「即插即充」：绑定车辆 VIN、开关 PnC（已接银河云端）", "「卡片管理」：看已绑定的充电卡（已接银河云端）"]
+    title: "身份验证",
+    sub: "用于蓝牙钥匙与卡片授权",
+    body: "身份验证在手机靠近充电桩时完成，用于蓝牙钥匙与充电卡的授权。",
+    waysTitle: "相关设置",
+    ways: ["即插即充：绑定车辆 VIN 并开启 PnC", "卡片管理：查看已绑定的充电卡"]
   },
   ota: {
-    tag: "设备升级",
-    title: "固件升级只在极氪桩上开放",
-    why: "OTA 升级包由极氪侧下发，银河的桩不接受极氪的升级通道。",
-    how: "银河桩的固件更新：",
-    tips: ["吉利银河 App 里跟着官方推送升级", "版本号仍可在家充桩首页看到（已接银河云端）"]
+    title: "设备升级",
+    sub: "固件由云端推送",
+    body: "固件更新由厂商云端下发，充电完成后自动安装，不需要手动操作。",
+    waysTitle: "查看版本",
+    ways: ["家充桩 → 设备升级，可查看当前版本", "有新版本时会自动下载并安装"]
   }
 };
 function qs(n) {
   var m = new RegExp("[?&]" + n + "=([^&]*)").exec(location.search);
   return m ? decodeURIComponent(m[1]) : "";
 }
-var k = qs("k"), c = K[k] || K.charge;
-document.getElementById("tag").textContent = c.tag;
+var c = K[qs("k")] || K.charge;
 document.getElementById("title").textContent = c.title;
-document.getElementById("why").textContent = c.why;
-document.getElementById("how").textContent = c.how;
-document.getElementById("tips").innerHTML = c.tips.map(function (t) { return "<li>" + t + "</li>"; }).join("");
-if (!K[k]) document.getElementById("why").textContent = "这个入口对应的能力需要蓝牙直连桩，当前只接了云端数据。";
+document.getElementById("sub").textContent = c.sub;
+document.getElementById("body").textContent = c.body;
+document.getElementById("waysTitle").textContent = c.waysTitle;
+document.getElementById("ways").innerHTML = c.ways.map(function (t, i) {
+  return '<div class="row"><span class="i">' + (i + 1) + "</span><span>" + t + "</span></div>";
+}).join("");
 </script>
 </body>
 </html>
