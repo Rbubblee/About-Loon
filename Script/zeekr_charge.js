@@ -31,7 +31,7 @@ var FUNC_TIP = "前3功能将展示在主页";
 // 功能项图标：照极氪原生那套线稿重绘（无底、细线、圆角），浅色主题深线 / 深色主题白线
 // 放在 images/icons/，同名文件替换即可换图，不用动脚本
 // 基址钉死到提交（@main 会被 jsdelivr 缓存住，同名换图拿不到新的；换图标时改这里 + 换文件名）
-var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@3b665b3/images/icons/";
+var ICON_BASE = "https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@ba8d2ba/images/icons/";
 // 注意：极氪 App 取图时会把末尾的 ".png" 剥掉（抓包实测：给 record.png，它请求 .../icons/record），
 // 所以仓库里同时放了不带扩展名的同名文件，这里也只写不带扩展名的名字。
 var ICONS = {
