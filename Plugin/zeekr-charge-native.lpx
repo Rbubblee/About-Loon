@@ -9,11 +9,11 @@
 #!tag=充电桩,家充桩,极氪,吉利银河,Zeekr
 
 [Script]
-http-request ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@f744f27/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.login
-http-response ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@f744f27/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.session
-http-response ^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@f744f27/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.gate
-http-response ^https?:\/\/sea-home-prod\.haohanpower\.tech\/app\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@f744f27/Script/zeekr_charge.js, requires-body=true, timeout=15, tag=zeekr.charge
-cron "30 4 * * *" script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@f744f27/Script/zeekr_charge.js, timeout=120, tag=galaxy.keepalive
+http-request ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@174db24/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.login
+http-response ^https?:\/\/(galaxy-user-api|api-recharge|captcha4)\.geely\.com\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@174db24/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.session
+http-response ^https?:\/\/c-h5-prod\.haohanpower\.tech\/wallbox-sdk\/zeekr\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@174db24/Script/zeekr_charge.js, requires-body=true, timeout=10, tag=galaxy.gate
+http-response ^https?:\/\/sea-home-prod\.haohanpower\.tech\/app\/.*$ script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@174db24/Script/zeekr_charge.js, requires-body=true, timeout=15, tag=zeekr.charge
+cron "30 4 * * *" script-path=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@174db24/Script/zeekr_charge.js, timeout=120, tag=galaxy.keepalive
 
 [MitM]
 hostname = sea-home-prod.haohanpower.tech, c-h5-prod.haohanpower.tech, galaxy-user-api.geely.com, api-recharge.geely.com, captcha4.geely.com
