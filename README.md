@@ -72,11 +72,42 @@ https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/Midea_remove_a
 - **美居存在证书绑定**。若启用 MitM 后 App 整体断网，删除插件中 `[URL Rewrite]` 与 `[MitM]` 两段即可恢复联网（此时仅保留域名规则）
 - 使用 `reject-dict` 返回空 JSON 而非直接断连，避免客户端卡在超时上白屏
 
+## 极氪家充桩（原生通道）
+
+订阅地址：
+
+```
+https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-charge-native.lpx
+```
+
+让极氪 App 的「家充桩」页面显示自己的银河充电桩。一个脚本、五条规则、五个域名，不依赖电脑或中间服务。
+
+### 做法
+
+把极氪原生的请求方法名直接映射到银河网关（`getMyEquipments`、`getMyEquipmentDetail`、`getChargeStatus`、`startCharge` 等同名），
+参数沿用极氪自己的，只有 4 个接口因命名差异做最小整形。
+
+| 能力 | 状态 |
+| --- | --- |
+| 设备列表 / 详情 / 实时状态 | 接入银河云端 |
+| 首页三项（充电记录 / 家桩自检 / 设备升级） | 与配置中心同一份数据 |
+| 配置中心、卡片管理、分享、即插即充、充电记录 | 已接入 |
+| 启停充电 | 调用银河云端接口 |
+| 机主头像 / 昵称 | 取自极氪 App 自身的登录态 |
+| 未登录 / 登录失效 | 打开家充桩自动跳转登录页 |
+
+### 依赖
+
+- Loon 3.3.8 及以上，开启 MitM 并信任证书
+- MitM 主机名：`sea-home-prod.haohanpower.tech`、`c-h5-prod.haohanpower.tech`、
+  `galaxy-user-api.geely.com`、`api-recharge.geely.com`、`captcha4.geely.com`
+- 银河账号在 `Login/` 页面完成绑定，凭据只写入本机
+
 ## 其他插件
 
 | 文件 | 说明 |
 | --- | --- |
-| `Plugin/充电桩修改.lpx` | 家充桩页面接入银河家充桩数据，依赖 `Script/charge_*.js` |
+| `Plugin/zeekr-charge-native.lpx` | 极氪家充桩接入银河充电桩，见上方章节 |
 | `Plugin/Midea_remove_ads.lpx` | 美的美居 App 去广告，见上方章节 |
 | `Plugin/ChangeUA.plugin` | 指定网站替换 User-Agent |
 | `Plugin/EmbyPremiere解锁.plugin` | Emby 配置增强 |
@@ -87,7 +118,10 @@ https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/Midea_remove_a
 Plugin/     插件文件（.lpx / .plugin）
 Script/     插件引用的脚本
 images/     图标
-tests/      回灌测试数据（真实抓包响应，已确认不含个人信息）
+Login/      银河账号绑定页
+Notice/     功能说明页
+Upgrade/    设备升级页
+tests/      回灌测试数据（公开运营位配置，不含个人信息）
 test_v15.js 回灌测试
 ```
 
