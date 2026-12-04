@@ -2,12 +2,15 @@
 
 个人自用的 Loon 插件与脚本。所有插件地址都是**固定链接**，内容更新后不需要换地址。
 
+**零外部仓库依赖**：三个插件的脚本与图标全部由本仓库托管。任何时候别人删库、改私有、
+改代码，都不会影响这里的插件，也不会出现「插件没变但行为变了」。
+
 ## 安装
 
 | 插件 | 地址 |
 | --- | --- |
 | 极氪 · 家充桩（银河） | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-charge-native.lpx` |
-| 极氪 · 去广告 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-no-ads.lpx` |
+| 极氪 · 去广告与签到 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-no-ads.lpx` |
 | Emby 增强 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/emby-premiere.plugin` |
 
 需要 Loon 3.3.8 及以上。插件、脚本、重写、MitM 是四个独立开关，都要打开并信任证书。
@@ -32,7 +35,9 @@
 MitM 主机名：`sea-home-prod.haohanpower.tech`、`c-h5-prod.haohanpower.tech`、`galaxy-user-api.geely.com`、
 `api-recharge.geely.com`、`captcha4.geely.com`。
 
-## 极氪 · 去广告
+## 极氪 · 去广告与签到
+
+### 去广告
 
 | 位置 | 做法 |
 | --- | --- |
@@ -44,11 +49,32 @@ MitM 主机名：`sea-home-prod.haohanpower.tech`、`c-h5-prod.haohanpower.tech`
 四项在 Loon 的插件设置里可分别开关。全部按响应结构匹配，运营换创意、换落地页、换活动名都不影响；
 功能位、社区内容、卡包、订单、积分一律不动。
 
+### 签到
+
+| 项 | 值 |
+| --- | --- |
+| 执行时间 | 每天 `02:00` 完整流程，`02:10` 只做领取 |
+| 内容 | 签到 / 上报步数 / 阅读文章 / 每周点赞 / 领取碎片·能量球·极分 |
+| 通知 | **全程不弹**，成功失败都不弹，只在 Loon 脚本日志里留痕 |
+| Token | 打开极氪 App「我的」页静默抓取，存本机 `zeekr_val`；**不弹通知、不显示 Token** |
+| 开关 | 插件设置里的「每日签到」「抓取登录态」两个独立开关 |
+
+为什么有 `02:10` 这一条：极氪的碎片和能量球是**异步入账**的，任务做完后 1~3 分钟才可领，
+只跑一次必然漏。补领那条只做领取、不重复做任务，约 10 秒结束。不需要就删掉插件里 `cron "10 2 * * *"` 那行。
+
+脚本基于 [m20104600/zeekr-checkin](https://github.com/m20104600/zeekr-checkin) v3.3.9，
+已改为本仓库自托管副本（`Script/zeekr_checkin.js`），不再从上游实时拉取，
+避免上游账号被盗或改代码时被动执行；改动清单见该文件头部注释。
+
 MitM 主机名：`api-gw-toc.zeekrlife.com`、`zkmall-apigw.halvie.com`。
 
 ## Emby 增强
 
-脚本来自 `Tartarus2014/Script`，本仓库只做收录。MitM 主机名：`mb3admin.com`。
+脚本与图标已**收录进本仓库**（`Script/emby.js`、`images/emby.png`），不再实时引用 `Tartarus2014` 的仓库。
+上游删库、改私有、改代码都不影响这里，也不会出现「加载的是别人今天改过的脚本」这种情况。
+脚本行为不变：只改写 `mb3admin.com` 设备校验接口的响应，不发起任何外部请求。
+
+MitM 主机名：`mb3admin.com`。
 
 ## 结构
 
