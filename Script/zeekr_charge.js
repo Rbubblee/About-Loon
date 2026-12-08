@@ -1,4 +1,4 @@
-// zeekr_charge.js v15.17 —— 极氪家充桩：原生请求路径 + 银河数据源
+// zeekr_charge.js v15.18 —— 极氪家充桩：原生请求路径 + 银河数据源
 // 设计原则：一个脚本、五条规则、五个 MITM 域名、零外部服务。
 //   A. http-response  sea-home-prod/app/*   把极氪的请求方法名原样映射到银河网关，返回真数据
 //                                            顺手从 JWT 里取出极氪自己的昵称/头像，补回所有头像位
@@ -988,21 +988,25 @@ function loginFlow(u, hasResp) {
 var LIVE_API = GH + "/__live";
 var LIVE_JS = ''
 + '(function(){try{'
-+ 'if(window.__lgLive)return;window.__lgLive=1;'
-+ 'var hits=0,cool=0,last="";'
++ 'if(window.__lgLive)return;window.__lgLive="15.18";'
++ 'var hits=0,cool=0,last="",busy=0,fail=0,same=0,iv=3000,T=null;'
 + 'try{var op=XMLHttpRequest.prototype.open;'
 + 'XMLHttpRequest.prototype.open=function(m,u){try{if(String(u).indexOf("/app/")>=0)hits++;}catch(e){}return op.apply(this,arguments);};}catch(e){}'
-+ 'function boom(){if(Date.now()<cool)return;cool=Date.now()+20000;try{location.reload();}catch(e){}}'
++ 'function rearm(ms){if(ms===iv)return;iv=ms;try{clearInterval(T);}catch(e){}T=setInterval(tick,iv);}'
++ 'function boom(){if(Date.now()<cool)return;cool=Date.now()+8000;try{location.reload();}catch(e){}}'
 + 'function tick(){'
++ 'if(busy)return;'
 + 'if(document.visibilityState&&document.visibilityState!=="visible")return;'
++ 'busy=1;'
 + 'var x=new XMLHttpRequest();'
 + 'x.open("GET","' + LIVE_API + '?t="+Date.now(),true);'
-+ 'x.onload=function(){'
-+ 'var j=null;try{j=JSON.parse(x.responseText);}catch(e){return;}'
-+ 'if(!j||!j.sig)return;'
++ 'x.onload=function(){busy=0;'
++ 'var j=null;try{j=JSON.parse(x.responseText);}catch(e){fail++;if(fail>=3)rearm(15000);return;}'
++ 'if(!j||!j.ok||!j.sig){fail++;if(fail>=3)rearm(15000);return;}'
++ 'fail=0;'
 + 'if(!last){last=j.sig;return;}'
-+ 'if(j.sig===last)return;'
-+ 'last=j.sig;'
++ 'if(j.sig===last){same++;if(same>=60&&iv<10000)rearm(10000);return;}'
++ 'last=j.sig;same=0;rearm(3000);'
 + 'var before=hits;'
 + 'try{document.dispatchEvent(new Event("visibilitychange"));}catch(e){}'
 + 'try{window.dispatchEvent(new Event("focus"));}catch(e){}'
@@ -1013,11 +1017,11 @@ var LIVE_JS = ''
 + 'boom();'
 + '},1500);'
 + '};'
-+ 'x.onerror=function(){};'
++ 'x.onerror=function(){busy=0;fail++;if(fail>=3)rearm(15000);};'
 + 'x.send();'
 + '}'
-+ 'setInterval(tick,15000);'
-+ 'setTimeout(tick,3000);'
++ 'T=setInterval(tick,iv);'
++ 'setTimeout(tick,1500);'
 + '}catch(e){}})();';
 
 // /__versions：升级页的数据口。银河有真接口 getEquipmentVersions（早期版本就是拿它渲染升级页的），
@@ -1069,8 +1073,13 @@ function live(origin, acrh) {
       var st = d.connectorStatus != null ? d.connectorStatus
              : (d.status != null ? d.status : (String(j.code) === "1200" ? "idle" : ""));
       var oid = d.orderId || d.chargeOrderId || d.chargeOrderNo || "";
-      var sig = String(st) + "|" + String(oid);
-      respond({ ok: true, sig: sig, status: st, desc: d.connectorStatusDesc || d.statusDesc || "", ts: Date.now() }, origin, acrh);
+      // 指纹要比"状态码"更敏感：插枪/拔枪有时状态码不动、只有文案或枪状态变，
+      // 所以把 desc / 枪状态一起算进去，否则页面收不到变化、图标就不会跳。
+      var plug = d.gunStatus != null ? d.gunStatus
+               : (d.plugStatus != null ? d.plugStatus : (d.plugged != null ? d.plugged : ""));
+      var desc = d.connectorStatusDesc || d.statusDesc || d.statusText || "";
+      var sig = String(st) + "|" + String(oid) + "|" + String(plug) + "|" + String(desc);
+      respond({ ok: true, sig: sig, status: st, desc: desc, ts: Date.now() }, origin, acrh);
     });
 }
 

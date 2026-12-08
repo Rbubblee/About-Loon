@@ -1,5 +1,5 @@
-#!name=极氪 · 家充桩（银河）v15.17
-#!desc=v15.17 · 2026-12-08 · 让极氪 App 的家充桩页面显示自己的银河充电桩。把极氪原生的请求方法名直接映射到银河网关（getMyEquipments / getMyEquipmentDetail / getChargeStatus / startCharge 等同名），参数沿用极氪自己的，只有 4 个接口做最小整形。头像用极氪自己的（取自 App 登录态），列表、详情、分享都有。未登录或登录失效时打开家充桩自动跳登录页；首页三项（充电记录 / 家桩自检 / 设备升级）与配置中心同源，都可点、都有图标；设备升级显示真实固件版本。一个脚本、五条规则、五个域名，不需要电脑或任何中间服务。
+#!name=极氪 · 家充桩（银河）v15.18
+#!desc=v15.18 · 2026-12-08 · 状态心跳改为 3 秒（页面可见时才跑，长时间无变化自动降频）。 让极氪 App 的家充桩页面显示自己的银河充电桩。把极氪原生的请求方法名直接映射到银河网关（getMyEquipments / getMyEquipmentDetail / getChargeStatus / startCharge 等同名），参数沿用极氪自己的，只有 4 个接口做最小整形。头像用极氪自己的（取自 App 登录态），列表、详情、分享都有。未登录或登录失效时打开家充桩自动跳登录页；首页三项（充电记录 / 家桩自检 / 设备升级）与配置中心同源，都可点、都有图标；设备升级显示真实固件版本。一个脚本、五条规则、五个域名，不需要电脑或任何中间服务。
 #!icon=https://cdn.jsdelivr.net/gh/Rbubblee/About-Loon@main/images/charging-galaxy.png
 #!openUrl=https://rbubblee.github.io/About-Loon/Login/
 #!tag=充电桩,家充桩,极氪,吉利银河,Zeekr
