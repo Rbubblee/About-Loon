@@ -24,6 +24,8 @@
 
 (function () {
   var KEY = 'zeekr_val';
+  // 与插件 #!name 的版本号保持一致；抓取成功时会打进 Loon 脚本日志。
+  var VERSION = '17.0';
 
   // 插件里的「抓取登录态」开关。Loon 传进来的是 [true] / [false]，
   // 兼容布尔、字符串、数组三种形态；参数缺失时按开启处理。
@@ -72,7 +74,7 @@
 
   function log(msg) {
     try {
-      if (typeof console !== 'undefined' && console.log) console.log('[极氪抓Token] ' + msg);
+      if (typeof console !== 'undefined' && console.log) console.log('[极氪抓Token v' + VERSION + '] ' + msg);
     } catch (e) {}
   }
 

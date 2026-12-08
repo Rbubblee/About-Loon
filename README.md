@@ -7,13 +7,28 @@
 
 ## 安装
 
-| 插件 | 地址 |
-| --- | --- |
-| 极氪 · 家充桩（银河） | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-charge-native.lpx` |
-| 极氪 · 去广告与签到 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-no-ads.lpx` |
-| Emby 增强 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/emby-premiere.plugin` |
+| 插件 | 当前版本 | 地址 |
+| --- | --- | --- |
+| 极氪 · 去广告与签到 | `v17.0` · 2026-12-08 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-no-ads.lpx` |
+| 极氪 · 家充桩（银河） | `v15.17` · 2026-12-08 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/zeekr-charge-native.lpx` |
+| Emby 增强 | `v1.0` · 2026-12-08 | `https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Plugin/emby-premiere.plugin` |
 
-需要 Loon 3.3.8 及以上。插件、脚本、重写、MitM 是四个独立开关，都要打开并信任证书。
+需要 Loon 3.3.8 及以上（去广告与签到需要 3.5.1 及以上）。插件、脚本、重写、MitM 是四个独立开关，都要打开并信任证书。
+
+### 怎么确认自己更新到最新了
+
+Loon 的插件头**没有 `#!version` 字段**，所以版本号写在三个地方，加起来足够判断：
+
+| 位置 | 长什么样 | 说明 |
+| --- | --- | --- |
+| 插件列表里的名称 | `极氪 · 去广告与签到 v17.0` | 最直接，更新完列表就会变 |
+| 插件详情的说明 | `v17.0 · 2026-12-08 · …` | 版本 + 发布日期 |
+| 自检通知第一行 | `[极氪签到] 脚本 v17.0（上游 3.5.0）` | 运行时的真实版本，防止「插件换了但脚本走缓存」 |
+
+第三条最关键：插件是插件，脚本是脚本，两个缓存互相独立。只看到名称变了不算数，
+自检通知里的版本号对上了，才说明脚本也真的更新了。
+
+版本规则：小改动 `v17.1`，功能级改动 `v18.0`，`#!date` 跟着改成当天。
 
 ## 极氪 · 家充桩（银河）
 
@@ -100,12 +115,23 @@ tests/      回灌测试数据（公开运营位配置，不含个人信息）
 test_v15.js 回灌测试
 ```
 
+## 版本记录
+
+| 版本 | 日期 | 改动 |
+| --- | --- | --- |
+| `v17.0` | 2026-12-08 | 签到规则改用 Loon 3.5.1 新语法，修复定时任务从未注册的问题；脚本升级到上游 v3.5.0；新增手动自检入口；版本号写入插件名与脚本日志 |
+| `v16.0` | 2026-12-04 | 去广告插件合并签到（静默、02:00 + 02:10）；Emby 脚本与图标收入本仓库；三个插件零外部仓库依赖 |
+| `v15.17` | 2026-12-02 | 家充桩分享管理补齐桩码 / 在线 / 枪型与分享者字段 |
+
 ## 更新与缓存
 
 插件与脚本都指向 `main`，内容更新即生效，地址不变。若更新后行为没变：
 
 1. 在 Loon 里清一次缓存，或把插件关掉再打开；
 2. `raw.githubusercontent.com` 自身有约 5 分钟缓存，稍等再试。
+
+**别只看插件名变了就以为更新成功**——插件和脚本是两份独立的缓存。以自检通知第一行的
+`脚本 v17.0（上游 3.5.0）` 为准，对上了才算真的换掉。
 
 ## 测试
 

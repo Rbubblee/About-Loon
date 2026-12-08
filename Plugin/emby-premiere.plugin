@@ -1,5 +1,5 @@
-#!name=Emby 增强
-#!desc=Emby Premiere 解锁。脚本与图标已收录进本仓库，不再依赖任何外部仓库，上游删库也不影响。
+#!name=Emby 增强 v1.0
+#!desc=v1.0 · 2026-12-08 · Emby Premiere 解锁。脚本与图标已收录进本仓库，不再依赖任何外部仓库，上游删库也不影响。
 #!icon=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/images/emby.png
 #!tag=功能增强,Emby
 #!author=Rbubblee
@@ -7,7 +7,7 @@
 #!system=iOS,iPadOS
 #!system_version=15
 #!loon_version=3.3.8(932)
-#!date=2026-12-04
+#!date=2026-12-08
 
 [Script]
 http-response ^https?:\/\/mb3admin.com\/admin\/service\/registration\/validateDevice requires-body=1,max-size=0, script-path=https://raw.githubusercontent.com/Rbubblee/About-Loon/main/Script/emby.js, tag=EMBY

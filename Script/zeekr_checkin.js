@@ -55,6 +55,9 @@ var ZEEKR_DEFAULT_CONFIG = {
  * ========================================================================== */
 
 var ZEEKR_PORT_VERSION = "3.5.0";
+// About-Loon 本地副本修订号：与 Plugin/zeekr-no-ads.lpx 的 #!name 版本号保持一致。
+// 自检通知和日志首行都会打印它，用来确认跑的是哪一版。
+var ZEEKR_LOCAL_REV = "17.0";
 /* 签名密钥由 build.py 从本地 checkin.mjs 抽取后注入（避免密钥出现在源码/终端里被安全屏蔽器打码） */
 var ZEEKR_SECRET = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCz09z6e9WOcNq+nUMX8Vq1Xe2EmJxuR3XbturefioF)E(Fl";
 var ZEEKR_BASE = "https://api-gw-toc.zeekrlife.com";
@@ -1415,6 +1418,11 @@ async function zeekrMain(RT) {
   };
   var title =
     "✅ 极氪签到" + (cfg.tag ? "（" + cfg.tag + "）" : "");
+
+  // 版本行放在最前面：自检通知第一行就是版本号，一眼确认跑的是哪一版。
+  ctx.out(
+    "脚本 v" + ZEEKR_LOCAL_REV + "（上游 " + ZEEKR_PORT_VERSION + "）"
+  );
 
   var send = function () {
     if (!cfg.notify) return;
