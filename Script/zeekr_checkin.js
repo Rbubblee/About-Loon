@@ -15,14 +15,8 @@
  *      并弹一条通知；通知里带完整 Token，**青龙没法自动抓，复制那行过去即可**。
  *      不想在通知里显示 Token：CAPSHOW=0（仍会存起来，定时任务照常用）。
  * 3) 参数：MODE=all|sign|claim  POLL=0|1  WAITS=45,60,75  SETTLE=180  MAX=600
- *          STEPS=10000|off    TAG=凌晨场    LIKE=1    NOTIFY=1    CAPSHOW=1    VERBOSE=1
- *
- * ── 本仓库副本的改动（Rbubblee/About-Loon，基于上游 v3.3.9）──────────────
- * 1) 通知默认全关：notify() 统一拦截，签到结果 / 抓到 Token / 执行异常都不弹。
- * 2) CAPSHOW 默认关：即使手动开通知，也不会把完整 Token 打进通知栏。
- * 3) 与去广告插件合并：抓 Token 改用 zeekr_token_capture.js（几十行，轻量），
- *    本文件的抓取分支保留但不再挂规则，方便日后跟上游 diff。
- * 其余逻辑与上游保持一致，便于按版本对比升级。
+ *          STEPS=10000|off    TAG=凌晨场    LIKE=1    NOTIFY=0    CAPSHOW=0    VERBOSE=1
+ *          WALKTHRESHOLD=2000（积攒门槛，0/off 关闭）；跨天保留及有效期尚待验证。
  *          前缀 ZEEKR_ 可有可无，大小写不敏感
  *
  * ── 为什么默认「只查一轮」────────────────────────────────────────────
@@ -32,6 +26,15 @@
  *   cron B：MODE=claim  （10 分钟后只领取，收掉延迟入账的部分）
  * 客户端超时足够宽（Loon/Stash/Egern/青龙 可设 300~600 秒）时，
  * 也可以只留一条 cron，用 POLL=1 让脚本自己轮询到领完。
+ *
+ * ── 本仓库副本的改动（Rbubblee/About-Loon，基于上游 v3.5.0）──────────────
+ * 1) 通知默认全关：notify() 统一拦截，签到结果 / 抓到 Token / 执行异常都不弹。
+ * 2) CAPSHOW 默认关：即使手动开通知，也不会把完整 Token 打进通知栏。
+ * 3) SIGNIN 总开关：只有显式 0/false/off/no 才停；空值按开启处理（fail-safe）。
+ * 4) 抓 Token 由独立的 zeekr_token_capture.js 负责，本文件里的抓取分支保留不挂规则。
+ * 5) v3.5.0 相比 v3.3.9：碎片批量领取在响应异常/超时时不再盲目重复提交，
+ *    改为标记「结果未确认」等下一轮查询；另新增能量球为减碳任务预留的分配逻辑。
+ * 除上述改动外与上游一致，便于按版本对比升级。
  */
 
 /* ── 也可以直接把参数写在这里（本地脚本用法；远程脚本千万别写 Token！） ── */
@@ -51,7 +54,7 @@ var ZEEKR_DEFAULT_CONFIG = {
  * 依赖注入：RT = { platform, env, http(), notify(), log(), finish() }
  * ========================================================================== */
 
-var ZEEKR_PORT_VERSION = "3.3.9";
+var ZEEKR_PORT_VERSION = "3.5.0";
 /* 签名密钥由 build.py 从本地 checkin.mjs 抽取后注入（避免密钥出现在源码/终端里被安全屏蔽器打码） */
 var ZEEKR_SECRET = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCz09z6e9WOcNq+nUMX8Vq1Xe2EmJxuR3XbturefioF)E(Fl";
 var ZEEKR_BASE = "https://api-gw-toc.zeekrlife.com";
@@ -399,9 +402,10 @@ function zeekrTokenFromStore(raw) {
  *   READWAIT / DELAY  阅读停留 / 启动延迟秒数或范围，默认 0，每项最多 120 秒
  *   DAILYSTEPS 1 = 按北京时间日期+账号固定范围步数；默认每次运行重新随机
  *   附加请求和等待共享预算：QX 5秒（不发附加请求）、其它手机15秒、Node/青龙120秒。
- *   NOTIFY     默认 0 = 不发通知（本仓库副本已改为静默默认；只有显式 NOTIFY=1 才弹）
- *   CAPSHOW    默认 0 = 抓到 Token 时不在通知里显示 Token（本仓库副本已改；Token 仍会存进本机）
- *              说明：NOTIFY=1 且 CAPSHOW=1 才会把完整 Token 弹到通知栏
+ *   NOTIFY     0 = 不发通知
+ *   CAPSHOW    1(默认) = 抓到 Token 时在通知里显示完整 Token（方便复制到青龙）；
+ *              0 = 只显示账号/有效期（Token 仍会存进客户端持久化存储）
+ *              —— **仅 QX / Loon / Stash 版实现**，Egern 版恒显示完整 Token
  *   VERBOSE    1 = 打印明细
  */
 function zeekrNormKey(k) {
@@ -479,6 +483,7 @@ function zeekrLoadConfig(RT) {
     max: parseInt(str("MAX", "600"), 10) || 600,
     appver: str("APPVER", ""),
     forceLike: str("LIKE", "0") === "1",
+    walkThreshold: zeekrWalkThreshold(str("WALKTHRESHOLD", "2000")),
     notify: str("NOTIFY", "0") !== "0",
     verbose: str("VERBOSE", "0") === "1",
   };
@@ -692,6 +697,7 @@ async function zeekrRequest(ctx, path, method, body, timeoutMs) {
     data = { code: "PARSE_ERROR", msg: "响应不是有效 JSON" };
   }
   if (zeekrIsAuthDead(res && res.status, data)) throw zeekrAuthError(ctx);
+  if (path === ZEEKR_API.claimDebris && res && Number(res.status) >= 500) return { code: "HTTP_ERROR", msg: "领取服务响应异常" };
   // batchApply may report a successful outer envelope while an individual
   // command is rejected for authentication. Inspect before retry or any sleep.
   if (path === ZEEKR_API.claimDebris && data && Object.prototype.toString.call(data.data) === "[object Array]") {
@@ -983,36 +989,45 @@ async function zeekrClaimDebris(ctx, debrisList) {
 
   var claimed = [];
   var pending = [];
-  var data = await zeekrPost(ctx, ZEEKR_API.claimDebris, {
-    applyCmdList: debrisList.map(toCmd),
-  });
-  if (data.code === "000000" && Object.prototype.toString.call(data.data) === "[object Array]") {
-    for (var i = 0; i < data.data.length; i++) {
-      var r = data.data[i];
-      var item = debrisList[i] || {};
-      if (r && r.success) claimed.push(zeekrDebrisName(r));
-      else pending.push({ item: item, reason: zeekrFailReason(r, data.msg || "") });
-    }
-    if (pending.length)
-      ctx.out("⚠️ 批量领取有 " + pending.length + " 个失败，改为逐个重试");
-  } else {
-    ctx.out(
-      "⚠️ 批量领取碎片失败（" +
-        (data.msg || JSON.stringify(data)) +
-        "），改为逐个领取"
-    );
-    for (var k = 0; k < debrisList.length; k++)
-      pending.push({ item: debrisList[k], reason: (data.msg || "批量接口返回异常") + "" });
+  var markUnknown = function (item, reason) {
+    var entry = { id: item.id, label: labelOf(item), reason: reason + "，结果未确认", unconfirmed: true };
+    ctx.unconfirmedDebris = ctx.unconfirmedDebris || {};
+    ctx.unconfirmedDebris[item.id] = entry;
+    return entry;
+  };
+  var data;
+  try {
+    data = await zeekrPost(ctx, ZEEKR_API.claimDebris, { applyCmdList: debrisList.map(toCmd) });
+  } catch (err) {
+    if (err && err.zeekrAuth) throw err;
+    data = { code: "NETWORK_ERROR" };
   }
-
+  if (!data || data.code !== "000000" || Object.prototype.toString.call(data.data) !== "[object Array]" || data.data.length !== debrisList.length) {
+    ctx.out("⚠️ 批量领取响应异常，结果未确认，本次不重复提交，稍后重新查询");
+    return { claimed: [], failed: debrisList.map(function (item) {
+      return markUnknown(item, "批量领取响应异常");
+    }) };
+  }
   var failed = [];
+  for (var i = 0; i < data.data.length; i++) {
+    var r = data.data[i], item = debrisList[i], why = zeekrFailReason(r, data.msg || "");
+    if (r && r.success === true) claimed.push(zeekrDebrisName(r));
+    else if (!r || r.success !== false || /处理中|请勿重复|已核销/.test(why)) failed.push(markUnknown(item, "批量单项状态不明"));
+    else pending.push({ item: item, reason: why });
+  }
+  if (pending.length) ctx.out("⚠️ 批量领取有 " + pending.length + " 个失败，改为逐个重试");
+
   for (var p = 0; p < pending.length; p++) {
     var it = pending[p].item;
-    var one = await zeekrPost(ctx, ZEEKR_API.claimDebris, {
-      applyCmdList: [toCmd(it)],
-    });
-    var arr = one.data;
+    var one;
+    try { one = await zeekrPost(ctx, ZEEKR_API.claimDebris, { applyCmdList: [toCmd(it)] }); }
+    catch (err) { if (err && err.zeekrAuth) throw err; one = { code: "NETWORK_ERROR" }; }
+    var arr = one && one.data;
     var isArr = Object.prototype.toString.call(arr) === "[object Array]";
+    if (!one || one.code !== "000000" || !isArr || arr.length !== 1 || !arr[0] || typeof arr[0].success !== "boolean" || /处理中|请勿重复|已核销/.test(zeekrFailReason(arr[0], one.msg || ""))) {
+      failed.push(markUnknown(it, "单项领取响应异常"));
+      continue;
+    }
     var anyOk = false;
     if (one.code === "000000" && isArr) {
       for (var q = 0; q < arr.length; q++) {
@@ -1072,13 +1087,57 @@ async function zeekrClaimSevenDayLottery(ctx, lotteryList) {
   return { claimed: claimed, failed: failed };
 }
 
+// 0/off disables reservation; malformed input fails safe to 2000g.
+function zeekrWalkThreshold(raw) {
+  var s = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (/^(0|off|false|no)$/.test(s)) return 0;
+  if (!/^[1-9]\d{0,4}$/.test(s)) return 2000;
+  var n = Number(s);
+  return n <= 10000 ? n : 2000;
+}
+
+// Minimal sum >= threshold, using immutable backtracking nodes and O(threshold) memory.
+// Null means values are invalid and must be deferred rather than spent.
+function zeekrSelectWalkBalls(list, threshold) {
+  if (!threshold) return list.slice();
+  var paths = new Array(threshold), best = null, bestSum = Infinity, total = 0;
+  paths[0] = { previous: null, index: -1 };
+  for (var i = 0; i < list.length; i++) {
+    var raw = list[i] && list[i].val;
+    if (!list[i] || !list[i].id || (typeof raw !== "number" && typeof raw !== "string") || !/^\d+$/.test(String(raw))) return null;
+    var value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 0 || value > Number.MAX_SAFE_INTEGER - total) return null;
+    total += value;
+    if (!value) continue;
+    for (var s = threshold - 1; s >= 0; s--) {
+      if (!paths[s]) continue;
+      var sum = s + value;
+      if (sum >= threshold) {
+        if (sum < bestSum) { bestSum = sum; best = { previous: paths[s], index: i }; }
+      } else if (!paths[sum]) paths[sum] = { previous: paths[s], index: i };
+    }
+  }
+  if (total < threshold || !best) return [];
+  var selected = [];
+  while (best && best.index >= 0) { selected.push(list[best.index]); best = best.previous; }
+  return selected.reverse();
+}
+
+function zeekrCarbonTaskState(tasks) {
+  var matches = (tasks || []).filter(function (t) { return t && t.name === "减碳2000g"; });
+  if (matches.length !== 1) return "unknown";
+  var d = matches[0].taskTakeDTO || {}, current = d.currentComplete, max = d.maxCompleteLimit;
+  if (current === null || current === undefined || max === null || max === undefined || !/^\d+$/.test(String(current)) || !/^[1-9]\d*$/.test(String(max))) return "unknown";
+  return Number(current) >= Number(max) ? "done" : "pending";
+}
+
 async function zeekrClaimWalk(ctx, walkList) {
   if (!walkList.length) return { val: 0, failed: [] };
   var total = 0;
   var failed = [];
   for (var i = 0; i < walkList.length; i++) {
     var it = walkList[i];
-    var val = it.val || 0;
+    var val = Number(it.val) || 0;
     var data = await zeekrPost(ctx, ZEEKR_API.claimWalk, { energyIds: [it.id] });
     if (data.code === "000000") {
       total += val;
@@ -1147,7 +1206,9 @@ async function zeekrClaimAll(ctx, cfg) {
   var startedAt = Date.now();
   var claimed = {};
   var attempts = {}; /* id → 已尝试次数：失败项下一轮再试，不再"领之前就记成已领" */
-  var failedMap = {}; /* id → { id, label, reason }：领失败且还没领到的项 */
+  var failedMap = {}; /* id → { id, label, reason } */
+  ctx.unconfirmedDebris = ctx.unconfirmedDebris || {};
+  for (var unknownId in ctx.unconfirmedDebris) if (Object.prototype.hasOwnProperty.call(ctx.unconfirmedDebris, unknownId)) failedMap[unknownId] = ctx.unconfirmedDebris[unknownId];
   var maxAttempts = 3;
   var debrisCount = 0,
     lotteryCount = 0,
@@ -1157,6 +1218,7 @@ async function zeekrClaimAll(ctx, cfg) {
     round = 0,
     lastClaimAt = 0;
   var conclusion = "";
+  var deferredNote = "", carbonState = null, threshold = cfg.walkThreshold == null ? 2000 : cfg.walkThreshold;
   var fresh = function (list) {
     var out = [];
     for (var i = 0; i < list.length; i++)
@@ -1195,21 +1257,38 @@ async function zeekrClaimAll(ctx, cfg) {
   while (true) {
     round++;
     var got = await zeekrGetUncollected(ctx);
-    var d = fresh(got.debrisList);
+    var d = fresh(got.debrisList).filter(function (item) { return !Object.prototype.hasOwnProperty.call(ctx.unconfirmedDebris, item.id); });
     var w = fresh(got.walkList);
     var g = fresh(got.integralList);
     var l = fresh(got.lotteryList);
     var elapsed = Date.now() - startedAt;
 
-    var wTry = bump(w),
+    var wSel = w;
+    if (threshold && w.length) {
+      if (carbonState === null) {
+        try { carbonState = zeekrCarbonTaskState(await zeekrGetTasks(ctx)); }
+        catch (err) { carbonState = "unknown"; }
+      }
+      var remaining = Math.max(0, threshold - (ctx.carbonClaimedThisRun || 0));
+      var selected = carbonState === "pending" && remaining > 0 ? zeekrSelectWalkBalls(w, remaining) : [];
+      var sum = 0;
+      for (var wi = 0; wi < w.length; wi++) sum += Number(w[wi].val) || 0;
+      if (selected === null) { selected = []; deferredNote = "能量球数据异常，暂不领取"; }
+      else if (carbonState === "unknown") deferredNote = "减碳任务状态未确认，能量球暂不领取";
+      else if (carbonState === "done" || !remaining) deferredNote = "今日减碳任务已完成或本次已达门槛，保留 " + w.length + " 个能量球";
+      else if (!selected.length) deferredNote = "能量球 " + w.length + " 个共 " + sum + "g，未达 " + threshold + "g，继续积攒";
+      else deferredNote = selected.length < w.length ? "其余 " + (w.length - selected.length) + " 个能量球保留" : "";
+      wSel = selected;
+    }
+    var wTry = bump(wSel),
       gTry = bump(g),
       dTry = bump(d),
       lTry = bump(l);
 
     if (!wTry.length && !gTry.length && !dTry.length && !lTry.length) {
-      if (d.length || w.length || g.length || l.length) {
-        /* 列表里还有东西，但都重试到上限了 —— 绝不能报「已领完」 */
-        var left = d.concat(w).concat(g).concat(l);
+      if (d.length || wSel.length || g.length || l.length) {
+        /* 延后保留的能量不属于领取失败。 */
+        var left = d.concat(wSel).concat(g).concat(l);
         for (var a1 = 0; a1 < left.length; a1++) {
           if (!failedMap[left[a1].id]) {
             failedMap[left[a1].id] = {
@@ -1238,7 +1317,7 @@ async function zeekrClaimAll(ctx, cfg) {
           conclusion =
             "⚠️ 复查结束，但仍有 " + flist.length + " 项领取失败：" + fparts.join("、");
         } else {
-          conclusion = cfg.poll
+          conclusion = deferredNote ? "ℹ️ 能量球暂不领取" : cfg.poll
             ? "✅ 复查确认：可取皆已领完（共 " +
               round +
               " 轮 / " +
@@ -1260,7 +1339,8 @@ async function zeekrClaimAll(ctx, cfg) {
       /* ⚠️ 2026-09-21 修：旧版在**领取之前**就把 id 记进 claimed，一次失败就永不重试，
          列表还会被过滤成空 → 打出「✅ 可取皆已领完」而东西仍在。 */
       var rw = await zeekrClaimWalk(ctx, wTry);
-      walkVal += rw.val || 0;
+      walkVal += Number(rw.val) || 0;
+      ctx.carbonClaimedThisRun = (ctx.carbonClaimedThisRun || 0) + (Number(rw.val) || 0);
       settle(wTry, rw.failed);
       zeekrMergeFailed(failedMap, rw.failed);
 
@@ -1301,7 +1381,9 @@ async function zeekrClaimAll(ctx, cfg) {
   }
 
   if (conclusion) ctx.out(conclusion);
+  if (deferredNote) ctx.out("⏳ " + deferredNote);
   return {
+    deferredEnergy: deferredNote,
     debrisCount: debrisCount,
     lotteryCount: lotteryCount,
     walkVal: walkVal,
@@ -1473,8 +1555,10 @@ async function zeekrMain(RT) {
         waits: cfg.waits,
         settle: Math.min(cfg.settle, 120),
         max: cfg.max,
+        walkThreshold: cfg.walkThreshold,
       });
       res = {
+        deferredEnergy: again.deferredEnergy || res.deferredEnergy || "",
         debrisCount: res.debrisCount + again.debrisCount,
         lotteryCount: (res.lotteryCount || 0) + (again.lotteryCount || 0),
         walkVal: res.walkVal + again.walkVal,
@@ -1505,6 +1589,8 @@ async function zeekrMain(RT) {
       "⚠️ 未领净 " + failures.length + " 项（稍后的补领任务会再试）：" + fmsg.join("；")
     );
     if (ctx.ok) title = "⚠️ 极氪签到（未领净）" + (cfg.tag ? "（" + cfg.tag + "）" : "");
+  } else if (res.deferredEnergy) {
+    ctx.out("✅ 其他任务处理完毕，能量球按积攒策略保留");
   } else {
     ctx.out("🎉 全部完成！");
   }
@@ -1720,9 +1806,8 @@ async function zeekrMain(RT) {
   }
 
   function notify(title, body) {
-    // 静默默认：只有环境里把 NOTIFY 显式设成 1 才允许弹。
-    // 在这里统一拦截，覆盖「签到结果 / 抓到 Token / 执行异常」三个调用点，
-    // 避免逐个改漏。默认不弹任何通知。
+    // 静默默认：只有环境里把 NOTIFY 显式设成 1 才允许弹（本仓库副本策略）。
+    // 在这里统一拦截，覆盖「签到结果 / 抓到 Token / 执行异常」三个调用点。
     try {
       var allowNotify = false;
       for (var nk in env) {
@@ -1822,9 +1907,18 @@ async function zeekrMain(RT) {
     ? true
     : !scriptType && typeof $request !== "undefined" && !!$request && !!$request.headers;
 
-  // 总开关：插件里的「每日签到」开关关掉时，静默退出，不弹任何东西。
-  // 未传或占位符没被替换时按开启处理（envFlag 内部已处理 $ / < 开头的未替换值）。
-  if (envFlag("SIGNIN", true) === false) {
+  // 总开关：插件里的「每日签到」开关关掉时静默退出。
+  // 只有值明确为 0/false/off/no 才停；空值或未替换的占位符一律按开启处理，
+  // 避免 Loon 参数没传到就直接不执行（上一版就是这样整条任务被跳过的）。
+  var signinRaw = "";
+  try {
+    for (var sj in env) {
+      if (!Object.prototype.hasOwnProperty.call(env, sj)) continue;
+      if (String(sj).toUpperCase().replace(/^ZEEKR_/, "") !== "SIGNIN") continue;
+      signinRaw = String(env[sj]).trim().toLowerCase();
+    }
+  } catch (eSg) {}
+  if (signinRaw === "0" || signinRaw === "false" || signinRaw === "off" || signinRaw === "no") {
     log("[极氪签到] 已在插件设置里关闭（SIGNIN=0），本次不执行");
     finish();
     return;
